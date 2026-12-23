@@ -45,5 +45,10 @@ export const createWorld = () => {
     { z: 1400, length: 14, width: 6, height: 2.2, offset: 0 },
   ].map((ramp) => ({ ...ramp, x: centerX(ramp.z + ramp.length / 2) + ramp.offset }));
 
-  return { trees, rocks, gates, ramps };
+  const rails = [
+    { z: 600, length: 20, height: 0.9, offset: 0 },
+    { z: 1000, length: 25, height: 1.1, offset: -2 },
+  ].map((rail) => ({ ...rail, x: centerX(rail.z + rail.length / 2) + rail.offset }));
+
+  return { trees, rocks, gates, ramps, rails };
 };
