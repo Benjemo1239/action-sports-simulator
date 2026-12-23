@@ -1,25 +1,5 @@
 import * as THREE from 'three';
-
-const CONFIG = {
-  terrainWidth: 260,
-  terrainLength: 1700,
-  slope: 0.11,
-  finishZ: 1560,
-  startZ: 6,
-  maxSpeed: 30,
-  accelGravity: 3.4,
-  accelThrottle: 7,
-  decelBrake: 12,
-  friction: 0.55,
-  steerRate: 1.9,
-};
-
-const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
-
-const terrainHeight = (x, z) =>
-  -z * CONFIG.slope +
-  Math.sin(x * 0.045) * Math.cos(z * 0.035) * 3 +
-  Math.sin(x * 0.02 + z * 0.02) * 5;
+import { TERRAIN, terrainHeight, createRun, stepRun } from './physics.js';
 
 const formatTime = (seconds) => {
   const minutes = Math.floor(seconds / 60);
@@ -55,9 +35,9 @@ const start = (renderer) => {
   sun.position.set(-80, 120, -60);
   scene.add(sun);
 
-  const terrainGeometry = new THREE.PlaneGeometry(CONFIG.terrainWidth, CONFIG.terrainLength, 80, 420);
+  const terrainGeometry = new THREE.PlaneGeometry(TERRAIN.width, TERRAIN.length, 80, 420);
   terrainGeometry.rotateX(-Math.PI / 2);
-  terrainGeometry.translate(0, 0, CONFIG.terrainLength / 2);
+  terrainGeometry.translate(0, 0, TERRAIN.length / 2);
   const terrainPositions = terrainGeometry.attributes.position;
   for (let i = 0; i < terrainPositions.count; i += 1) {
     terrainPositions.setY(i, terrainHeight(terrainPositions.getX(i), terrainPositions.getZ(i)));
@@ -74,8 +54,8 @@ const start = (renderer) => {
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#3a2f28', roughness: 1 });
   const crownMaterial = new THREE.MeshStandardMaterial({ color: '#1d3a34', roughness: 1, flatShading: true });
   for (let i = 0; i < 170; i += 1) {
-    const x = (Math.random() - 0.5) * (CONFIG.terrainWidth - 16);
-    const z = 24 + Math.random() * (CONFIG.terrainLength - 60);
+    const x = (Math.random() - 0.5) * (TERRAIN.width - 16);
+    const z = 24 + Math.random() * (TERRAIN.length - 60);
     if (z < 40 && Math.abs(x) < 12) continue;
     const tree = new THREE.Group();
     const scale = 0.7 + Math.random() * 0.8;
@@ -92,8 +72,8 @@ const start = (renderer) => {
   const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
   const rockMaterial = new THREE.MeshStandardMaterial({ color: '#6b7683', roughness: 1, flatShading: true });
   for (let i = 0; i < 36; i += 1) {
-    const x = (Math.random() - 0.5) * (CONFIG.terrainWidth - 16);
-    const z = 30 + Math.random() * (CONFIG.terrainLength - 70);
+    const x = (Math.random() - 0.5) * (TERRAIN.width - 16);
+    const z = 30 + Math.random() * (TERRAIN.length - 70);
     const rock = new THREE.Mesh(rockGeometry, rockMaterial);
     const scale = 0.4 + Math.random() * 1.1;
     rock.scale.set(scale, scale * 0.7, scale);
@@ -116,7 +96,7 @@ const start = (renderer) => {
   );
   banner.position.y = 5;
   gate.add(banner);
-  gate.position.set(0, terrainHeight(0, CONFIG.finishZ), CONFIG.finishZ);
+  gate.position.set(0, terrainHeight(0, TERRAIN.finishZ), TERRAIN.finishZ);
   scene.add(gate);
 
   const player = new THREE.Group();
@@ -140,16 +120,7 @@ const start = (renderer) => {
   player.add(body, head);
   scene.add(player);
 
-  const state = {
-    x: 0,
-    z: CONFIG.startZ,
-    heading: 0,
-    speed: 0,
-    time: 0,
-    started: false,
-    finished: false,
-  };
-
+  const state = createRun();
   const input = { throttle: false, brake: false, left: false, right: false };
 
   const keyMap = {
@@ -194,15 +165,9 @@ const start = (renderer) => {
   });
 
   const reset = () => {
-    state.x = 0;
-    state.z = CONFIG.startZ;
-    state.heading = 0;
-    state.speed = 0;
-    state.time = 0;
-    state.started = false;
-    state.finished = false;
+    Object.assign(state, createRun());
     finishEl.hidden = true;
-    camera.position.set(0, terrainHeight(0, CONFIG.startZ) + 5, CONFIG.startZ - 9);
+    camera.position.set(0, terrainHeight(0, TERRAIN.startZ) + 5, TERRAIN.startZ - 9);
   };
 
   document.querySelector('[data-restart]')?.addEventListener('click', reset);
@@ -218,31 +183,17 @@ const start = (renderer) => {
     const dt = Math.min(clock.getDelta(), 0.05);
 
     if (!state.finished) {
-      const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-      const steerAuthority = Math.min(state.speed / 6, 1);
+      stepRun(state, input, dt);
 
-      if (!state.started && (input.throttle || input.brake || state.speed > 0)) state.started = true;
-      if (state.started) state.time += dt;
-
-      state.speed += CONFIG.accelGravity * Math.cos(state.heading) * dt;
-      if (input.throttle) state.speed += CONFIG.accelThrottle * dt;
-      if (input.brake) state.speed -= CONFIG.decelBrake * dt;
-      state.speed = clamp(state.speed - CONFIG.friction * dt, 0, CONFIG.maxSpeed);
-
-      state.heading += steerInput * CONFIG.steerRate * steerAuthority * dt;
-      state.x += Math.sin(state.heading) * state.speed * dt;
-      state.z += Math.cos(state.heading) * state.speed * dt;
-      state.x = clamp(state.x, -CONFIG.terrainWidth / 2 + 4, CONFIG.terrainWidth / 2 - 4);
-      state.z = clamp(state.z, 0, CONFIG.terrainLength - 4);
-
-      if (state.z >= CONFIG.finishZ) {
-        state.finished = true;
+      if (state.finished) {
         finishTimeEl.textContent = formatTime(state.time);
         finishEl.hidden = false;
       }
 
       player.position.set(state.x, terrainHeight(state.x, state.z), state.z);
       player.rotation.y = state.heading;
+      const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+      const steerAuthority = Math.min(state.speed / 6, 1);
       player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);
 
       forward.set(Math.sin(state.heading), 0, Math.cos(state.heading));
