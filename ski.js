@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TERRAIN, terrainHeight, createRun, stepRun } from './physics.js';
 import { createCameraRig } from './camera.js';
-import { createWorld } from './world.js';
+import { createWorld, PISTE_HALF_WIDTH } from './world.js';
 
 const formatTime = (seconds) => {
   const minutes = Math.floor(seconds / 60);
@@ -124,6 +124,23 @@ const start = (renderer) => {
     group.position.set(gate.x, terrainHeight(gate.x, gate.z), gate.z);
     scene.add(group);
   }
+
+  const markerPositions = [];
+  for (const side of [-1, 1]) {
+    for (let z = 20; z < TERRAIN.length - 20; z += 12) {
+      markerPositions.push({ x: side * PISTE_HALF_WIDTH, z });
+    }
+  }
+  const markerGeometry = new THREE.CylinderGeometry(0.07, 0.07, 1.4, 5);
+  const markerMaterial = new THREE.MeshStandardMaterial({ color: '#ff7a59' });
+  const markers = new THREE.InstancedMesh(markerGeometry, markerMaterial, markerPositions.length);
+  const markerDummy = new THREE.Object3D();
+  markerPositions.forEach((position, index) => {
+    markerDummy.position.set(position.x, terrainHeight(position.x, position.z) + 0.7, position.z);
+    markerDummy.updateMatrix();
+    markers.setMatrixAt(index, markerDummy.matrix);
+  });
+  scene.add(markers);
 
   const gate = new THREE.Group();
   const poleGeometry = new THREE.CylinderGeometry(0.18, 0.18, 5, 8);
