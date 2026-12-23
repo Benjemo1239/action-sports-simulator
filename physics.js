@@ -49,7 +49,12 @@ export const createRun = () => ({
   lastTrick: null,
 });
 
-export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = [], rails = []) => {
+export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = [], rails = [], tuning = {}) => {
+  const steerRate = tuning.steerRate ?? STEER_RATE;
+  const thrustForce = tuning.thrust ?? THRUST;
+  const frictionKinetic = tuning.frictionKinetic ?? FRICTION_KINETIC;
+  const frictionStatic = tuning.frictionStatic ?? FRICTION_STATIC;
+  const jumpVelocity = tuning.jumpVelocity ?? JUMP_VELOCITY;
   if (state.finished) return;
 
   if (state.stun > 0) state.stun = Math.max(0, state.stun - dt);
@@ -139,13 +144,13 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
 
     const gravity = -GRAVITY * sinSlope;
     const drag = -DRAG * state.speed * Math.abs(state.speed);
-    const thrust = input.throttle && !stunned ? THRUST : 0;
+    const thrust = input.throttle && !stunned ? thrustForce : 0;
     const normalForce = GRAVITY * cosSlope;
 
     let acceleration;
     if (Math.abs(state.speed) > STAND_STILL) {
       const direction = Math.sign(state.speed);
-      const friction = -FRICTION_KINETIC * normalForce * direction;
+      const friction = -frictionKinetic * normalForce * direction;
       const brake = input.brake && !stunned ? -BRAKE * direction : 0;
       acceleration = gravity + drag + thrust + friction + brake;
       if (stunned) acceleration -= direction * 6;
@@ -154,12 +159,12 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
       if (input.brake) {
         resting -= Math.sign(resting) * Math.min(BRAKE, Math.abs(resting));
       }
-      if (Math.abs(resting) <= FRICTION_STATIC * normalForce) {
+      if (Math.abs(resting) <= frictionStatic * normalForce) {
         state.speed = 0;
         acceleration = 0;
       } else {
         const direction = Math.sign(resting);
-        acceleration = resting - direction * FRICTION_KINETIC * normalForce;
+        acceleration = resting - direction * frictionKinetic * normalForce;
         if (Math.sign(acceleration) !== direction) {
           state.speed = 0;
           acceleration = 0;
@@ -172,7 +177,7 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
     state.speed = nextSpeed;
 
     const rollDirection = state.speed < 0 ? -1 : 1;
-    state.heading += steerInput * STEER_RATE * steerAuthority * rollDirection * dt;
+    state.heading += steerInput * steerRate * steerAuthority * rollDirection * dt;
     state.x += Math.sin(state.heading) * state.speed * dt;
     state.z += Math.cos(state.heading) * state.speed * dt;
     state.x = clamp(state.x, -TERRAIN.width / 2 + 4, TERRAIN.width / 2 - 4);
@@ -200,7 +205,7 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
 
     if (input.jump && state.speed > 3 && !stunned) {
       state.airborne = true;
-      state.vy = JUMP_VELOCITY;
+      state.vy = jumpVelocity;
     }
   }
 
