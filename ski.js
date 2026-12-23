@@ -54,6 +54,8 @@ const start = (renderer) => {
   );
   scene.add(terrain);
 
+  const obstacles = [];
+
   const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.32, 1.4, 6);
   const crownGeometry = new THREE.ConeGeometry(1.5, 4.2, 7);
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#3a2f28', roughness: 1 });
@@ -72,6 +74,7 @@ const start = (renderer) => {
     tree.scale.setScalar(scale);
     tree.position.set(x, terrainHeight(x, z), z);
     scene.add(tree);
+    obstacles.push({ x, z, radius: 0.6 * scale });
   }
 
   const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
@@ -85,6 +88,7 @@ const start = (renderer) => {
     rock.position.set(x, terrainHeight(x, z) + scale * 0.3, z);
     rock.rotation.set(Math.random(), Math.random(), Math.random());
     scene.add(rock);
+    obstacles.push({ x, z, radius: scale * 0.9 });
   }
 
   const gate = new THREE.Group();
@@ -123,6 +127,7 @@ const start = (renderer) => {
     player.add(ski);
   }
   player.add(body, head);
+  player.rotation.order = 'YXZ';
   scene.add(player);
 
   const state = createRun();
@@ -250,7 +255,7 @@ const start = (renderer) => {
       if (cameraBlend < cameraTarget) cameraBlend = Math.min(cameraBlend + blendStep, cameraTarget);
       else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
 
-      stepRun(state, input, dt);
+      stepRun(state, input, dt, obstacles);
 
       if (state.finished) {
         finishTimeEl.textContent = formatTime(state.time);
@@ -259,6 +264,7 @@ const start = (renderer) => {
 
       player.position.set(state.x, terrainHeight(state.x, state.z), state.z);
       player.rotation.y = state.heading;
+      player.rotation.x = THREE.MathUtils.lerp(player.rotation.x, state.stun > 0 ? 1.25 : 0, 0.12);
       const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
       const steerAuthority = Math.min(Math.abs(state.speed) / 6, 1);
       player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);

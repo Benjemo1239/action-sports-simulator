@@ -33,13 +33,17 @@ export const createRun = () => ({
   time: 0,
   started: false,
   finished: false,
+  stun: 0,
 });
 
-export const stepRun = (state, input, dt) => {
+export const stepRun = (state, input, dt, obstacles = []) => {
   if (state.finished) return;
 
+  if (state.stun > 0) state.stun = Math.max(0, state.stun - dt);
+  const stunned = state.stun > 0;
+
   const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-  const steerAuthority = Math.min(Math.abs(state.speed) / 6, 1);
+  const steerAuthority = stunned ? 0 : Math.min(Math.abs(state.speed) / 6, 1);
 
   if (!state.started && (input.throttle || input.brake || state.speed !== 0)) state.started = true;
   if (state.started) state.time += dt;
@@ -55,15 +59,16 @@ export const stepRun = (state, input, dt) => {
 
   const gravity = -GRAVITY * sinSlope;
   const drag = -DRAG * state.speed * Math.abs(state.speed);
-  const thrust = input.throttle ? THRUST : 0;
+  const thrust = input.throttle && !stunned ? THRUST : 0;
   const normalForce = GRAVITY * cosSlope;
 
   let acceleration;
   if (Math.abs(state.speed) > STAND_STILL) {
     const direction = Math.sign(state.speed);
     const friction = -FRICTION_KINETIC * normalForce * direction;
-    const brake = input.brake ? -BRAKE * direction : 0;
+    const brake = input.brake && !stunned ? -BRAKE * direction : 0;
     acceleration = gravity + drag + thrust + friction + brake;
+    if (stunned) acceleration -= direction * 6;
   } else {
     let resting = gravity + thrust;
     if (input.brake) {
@@ -92,6 +97,19 @@ export const stepRun = (state, input, dt) => {
   state.z += Math.cos(state.heading) * state.speed * dt;
   state.x = clamp(state.x, -TERRAIN.width / 2 + 4, TERRAIN.width / 2 - 4);
   state.z = clamp(state.z, 0, TERRAIN.length - 4);
+
+  if (!stunned && state.speed > 2) {
+    for (const obstacle of obstacles) {
+      const dx = state.x - obstacle.x;
+      const dz = state.z - obstacle.z;
+      const radius = obstacle.radius + 0.5;
+      if (dx * dx + dz * dz < radius * radius) {
+        state.speed *= 0.15;
+        state.stun = 1;
+        break;
+      }
+    }
+  }
 
   if (state.z >= TERRAIN.finishZ) state.finished = true;
 };
