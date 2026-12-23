@@ -186,6 +186,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.ski-overlay__best {
+  color: var(--ski);
+  font-weight: 700;
+}
+
 .ski-overlay__actions {
   display: flex;
   flex-wrap: wrap;

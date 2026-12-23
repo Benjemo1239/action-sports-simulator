@@ -1,6 +1,7 @@
 import { TERRAIN } from './physics.js';
 
 export const PISTE_HALF_WIDTH = 15;
+export const GATE_COUNT = 8;
 
 const FOREST_BLOCK = 150;
 const FOREST_LENGTH = 95;
@@ -29,5 +30,10 @@ export const createWorld = () => {
     rocks.push({ x, z, scale: 0.4 + Math.random() * 1.1 });
   }
 
-  return { trees, rocks };
+  const gates = [];
+  for (let i = 0; i < GATE_COUNT; i += 1) {
+    gates.push({ x: 0, z: 200 + i * (1200 / (GATE_COUNT - 1)), halfWidth: 4 });
+  }
+
+  return { trees, rocks, gates };
 };

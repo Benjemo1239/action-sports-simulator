@@ -20,6 +20,28 @@ const confirmHomeEl = document.querySelector('[data-confirm-home]');
 const speedEl = document.querySelector('[data-speed]');
 const timeEl = document.querySelector('[data-time]');
 const cameraLabelEl = document.querySelector('[data-camera-label]');
+const gatesEl = document.querySelector('[data-gates]');
+const bestTimeEl = document.querySelector('[data-best-time]');
+const newBestEl = document.querySelector('[data-new-best]');
+
+const bestTimeKey = 'ass-ski-best-time';
+
+const getBestTime = () => {
+  try {
+    const value = window.localStorage.getItem(bestTimeKey);
+    return value === null ? null : Number.parseFloat(value);
+  } catch {
+    return null;
+  }
+};
+
+const saveBestTime = (time) => {
+  try {
+    window.localStorage.setItem(bestTimeKey, String(time));
+  } catch {
+    return;
+  }
+};
 
 const showError = (message) => {
   loadingEl.hidden = true;
@@ -84,6 +106,23 @@ const start = (renderer) => {
     rock.rotation.set(Math.random(), Math.random(), Math.random());
     scene.add(rock);
     obstacles.push({ x, z, radius: scale * 0.9 });
+  }
+
+  const gatePostGeometry = new THREE.CylinderGeometry(0.1, 0.1, 3, 8);
+  const gatePostMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.6 });
+  const gateBarMaterial = new THREE.MeshStandardMaterial({ color: '#a9e2ff', emissive: '#a9e2ff', emissiveIntensity: 0.3 });
+  for (const gate of world.gates) {
+    const group = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const post = new THREE.Mesh(gatePostGeometry, gatePostMaterial);
+      post.position.set(side * gate.halfWidth, 1.5, 0);
+      group.add(post);
+    }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(gate.halfWidth * 2 + 0.4, 0.25, 0.15), gateBarMaterial);
+    bar.position.y = 3;
+    group.add(bar);
+    group.position.set(gate.x, terrainHeight(gate.x, gate.z), gate.z);
+    scene.add(group);
   }
 
   const gate = new THREE.Group();
@@ -250,10 +289,15 @@ const start = (renderer) => {
       if (cameraBlend < cameraTarget) cameraBlend = Math.min(cameraBlend + blendStep, cameraTarget);
       else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
 
-      stepRun(state, input, dt, obstacles);
+      stepRun(state, input, dt, obstacles, world.gates);
 
       if (state.finished) {
         finishTimeEl.textContent = formatTime(state.time);
+        const best = getBestTime();
+        const isNewBest = best === null || state.time < best;
+        if (isNewBest) saveBestTime(state.time);
+        bestTimeEl.textContent = formatTime(isNewBest ? state.time : best);
+        newBestEl.hidden = !isNewBest;
         finishEl.hidden = false;
       }
 
@@ -267,6 +311,7 @@ const start = (renderer) => {
 
       cameraRig.update(state, dt, cameraBlend);
 
+      gatesEl.textContent = `${state.gatesPassed}/${world.gates.length}`;
       const kmh = Math.round(Math.abs(state.speed) * 3.6);
       speedEl.textContent = state.speed < -0.3 ? `↩ ${kmh}` : String(kmh);
       timeEl.textContent = formatTime(state.time);
