@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TERRAIN, terrainHeight, createRun, stepRun } from './physics.js';
 import { createCameraRig } from './camera.js';
 import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
+import { createAudio } from './audio.js';
 
 const formatTime = (seconds) => {
   const minutes = Math.floor(seconds / 60);
@@ -24,6 +25,17 @@ const gatesEl = document.querySelector('[data-gates]');
 const bestTimeEl = document.querySelector('[data-best-time]');
 const newBestEl = document.querySelector('[data-new-best]');
 const trickEl = document.querySelector('[data-trick]');
+const muteEl = document.querySelector('[data-mute]');
+const muteLabelEl = document.querySelector('[data-mute-label]');
+
+const audio = createAudio();
+document.addEventListener('keydown', () => audio.start(), { once: true });
+document.addEventListener('pointerdown', () => audio.start(), { once: true });
+muteEl?.addEventListener('click', () => {
+  audio.start();
+  const muted = audio.toggleMuted();
+  if (muteLabelEl) muteLabelEl.textContent = muted ? 'Stumm' : 'Sound';
+});
 
 const bestTimeKey = 'ass-ski-best-time';
 
@@ -459,6 +471,7 @@ const start = (renderer) => {
       cameraRig.update(state, dt, cameraBlend);
 
       gatesEl.textContent = `${state.gatesPassed}/${world.gates.length}`;
+      audio.update(state.speed, steerInput, !state.airborne && !state.grinding && state.stun <= 0);
       if (state.lastTrick && state.lastTrick !== lastShownTrick) {
         lastShownTrick = state.lastTrick;
         trickEl.textContent = state.lastTrick;
