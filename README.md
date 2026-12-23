@@ -10,6 +10,8 @@ Die erste Version enthält eine dunkle, responsive Startseite mit großen Landsc
 
 Der erste spielbare 3D-Prototyp liegt unter [ski.html](ski.html). Er rendert eine kurze Abfahrt mit Three.js (per CDN geladen, ohne Build-Schritt) und zeigt die Grundlagen: Hang, Geschwindigkeit, Kurven und Zeitmessung bis zum Ziel.
 
+Die Physik steckt in `physics.js`: Die Schwerkraft wirkt entlang der lokalen Hangneigung, der Luftwiderstand wächst mit dem Quadrat der Geschwindigkeit, dazu kommen Schneereibung und Bremskraft. Die Höchstgeschwindigkeit ergibt sich daraus natürlich – es gibt keinen künstlichen Geschwindigkeitsgrenzwert.
+
 ### Steuerung
 
 - `W` / Pfeil nach oben: Gas geben
