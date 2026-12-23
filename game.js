@@ -36,6 +36,18 @@ const modeLabelEl = document.querySelector('[data-mode-label]');
 
 let currentMode = document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
 
+const query = new URLSearchParams(window.location.search);
+const piste = query.get('piste') === 'normal' ? 'normal' : 'park';
+
+const pisteToggleEl = document.querySelector('[data-piste-toggle]');
+if (pisteToggleEl) {
+  const nextPiste = piste === 'park' ? 'normal' : 'park';
+  const nextQuery = new URLSearchParams(window.location.search);
+  nextQuery.set('piste', nextPiste);
+  pisteToggleEl.href = `${window.location.pathname}?${nextQuery.toString()}`;
+  pisteToggleEl.textContent = nextPiste === 'park' ? 'Zur Park-Piste' : 'Zur normalen Piste';
+}
+
 const audio = createAudio();
 document.addEventListener('keydown', () => audio.start(), { once: true });
 document.addEventListener('pointerdown', () => audio.start(), { once: true });
@@ -120,12 +132,12 @@ const start = (renderer) => {
   terrainGeometry.computeVertexNormals();
   const terrain = new THREE.Mesh(
     terrainGeometry,
-    new THREE.MeshStandardMaterial({ color: '#dfe9f2', roughness: 0.95, flatShading: true }),
+    new THREE.MeshStandardMaterial({ color: '#dfe9f2', roughness: 0.9 }),
   );
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  const world = createWorld();
+  const world = createWorld(piste);
   const obstacles = [];
 
   const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.32, 1.4, 6);

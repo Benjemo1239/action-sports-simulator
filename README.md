@@ -31,6 +31,12 @@ Das Menü bietet „Weiterfahren“, „Strecke neu starten“ und „Zurück zu
 
 Der Snowboard-Prototyp liegt unter [snowboard.html](snowboard.html). Ski und Snowboard teilen sich dasselbe Spiel (`game.js`) und können im Pause-Menü oder per Taste `M` gewechselt werden, ohne die Seite neu zu laden. Snowboard hat eine eigene, lokal gespeicherte Bestzeit und eine angepasste Physik (trägeres Lenken, mehr Gleitreibung, höherer Ollie). Steuerung wie beim Ski-Prototyp: `W`/`S` Gas/Bremse, `A`/`D` Kurven, `Leertaste` Springen (in der Luft Flips/Spins), `C` Kamera, `ESC` Pause, `M` Sportart wechseln.
 
+## Pisten und Darstellung
+
+- Zwei Pisten: eine normale Abfahrt und eine Park-Piste mit Rampen, Rails und Felsen. Der Wechsel ist im Pause-Menü.
+- Ski und Snowboard lassen sich per `M` oder Pause-Menü wechseln.
+- Das Spiel unterstützt auch das Querformat (Landscape) auf dem Smartphone; der Schnee wird mit weicher Schattierung dargestellt.
+
 ## Lokal testen
 
 Voraussetzung ist Python 3. Im Projektordner den lokalen Server starten:
