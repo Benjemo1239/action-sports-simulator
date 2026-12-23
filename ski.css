@@ -296,3 +296,44 @@
     display: none;
   }
 }
+
+@media (orientation: landscape) {
+  .ski-help {
+    display: none;
+  }
+
+  .touch-jump {
+    top: 50%;
+    bottom: auto;
+    left: auto;
+    right: 24px;
+    transform: translateY(-50%);
+  }
+
+  .touch-controls {
+    bottom: 12px;
+  }
+
+  .touch-controls button {
+    width: 56px;
+    height: 56px;
+  }
+
+  .touch-controls__group:last-child button {
+    min-width: 56px;
+    padding: 0 14px;
+  }
+
+  .ski-hud {
+    padding: 10px 16px;
+  }
+
+  .ski-hud__stats {
+    gap: 16px;
+    padding: 6px 12px;
+  }
+
+  .ski-hud__stats strong {
+    font-size: 1rem;
+  }
+}

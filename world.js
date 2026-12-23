@@ -10,7 +10,8 @@ const FOREST_LENGTH = 95;
 const ROCK_BLOCK = 210;
 const ROCK_LENGTH = 130;
 
-export const createWorld = () => {
+export const createWorld = (piste = 'park') => {
+  const isPark = piste === 'park';
   const trees = [];
   const rocks = [];
 
@@ -23,13 +24,15 @@ export const createWorld = () => {
     trees.push({ x, z, scale: 0.7 + Math.random() * 0.8 });
   }
 
-  for (let i = 0; i < 90; i += 1) {
-    const side = Math.random() < 0.5 ? -1 : 1;
-    const z = 24 + Math.random() * (TERRAIN.length - 60);
-    const x = centerX(z) + side * (PISTE_HALF_WIDTH + 4 + Math.random() * 44);
-    if (z % ROCK_BLOCK > ROCK_LENGTH) continue;
-    if (Math.random() < 0.4) continue;
-    rocks.push({ x, z, scale: 0.4 + Math.random() * 1.1 });
+  if (isPark) {
+    for (let i = 0; i < 90; i += 1) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const z = 24 + Math.random() * (TERRAIN.length - 60);
+      const x = centerX(z) + side * (PISTE_HALF_WIDTH + 4 + Math.random() * 44);
+      if (z % ROCK_BLOCK > ROCK_LENGTH) continue;
+      if (Math.random() < 0.4) continue;
+      rocks.push({ x, z, scale: 0.4 + Math.random() * 1.1 });
+    }
   }
 
   const gates = [];
@@ -38,17 +41,21 @@ export const createWorld = () => {
     gates.push({ x: centerX(z) + (i % 2 === 0 ? -4 : 4), z, halfWidth: 3.5 });
   }
 
-  const ramps = [
-    { z: 450, length: 12, width: 6, height: 1.8, offset: 0 },
-    { z: 800, length: 14, width: 6, height: 2.2, offset: 3 },
-    { z: 1150, length: 12, width: 6, height: 1.8, offset: -3 },
-    { z: 1400, length: 14, width: 6, height: 2.2, offset: 0 },
-  ].map((ramp) => ({ ...ramp, x: centerX(ramp.z + ramp.length / 2) + ramp.offset }));
+  const ramps = isPark
+    ? [
+        { z: 450, length: 12, width: 6, height: 1.8, offset: 0 },
+        { z: 800, length: 14, width: 6, height: 2.2, offset: 3 },
+        { z: 1150, length: 12, width: 6, height: 1.8, offset: -3 },
+        { z: 1400, length: 14, width: 6, height: 2.2, offset: 0 },
+      ].map((ramp) => ({ ...ramp, x: centerX(ramp.z + ramp.length / 2) + ramp.offset }))
+    : [];
 
-  const rails = [
-    { z: 600, length: 20, height: 0.9, offset: 0 },
-    { z: 1000, length: 25, height: 1.1, offset: -2 },
-  ].map((rail) => ({ ...rail, x: centerX(rail.z + rail.length / 2) + rail.offset }));
+  const rails = isPark
+    ? [
+        { z: 600, length: 20, height: 0.9, offset: 0 },
+        { z: 1000, length: 25, height: 1.1, offset: -2 },
+      ].map((rail) => ({ ...rail, x: centerX(rail.z + rail.length / 2) + rail.offset }))
+    : [];
 
-  return { trees, rocks, gates, ramps, rails };
+  return { trees, rocks, gates, ramps, rails, piste };
 };
