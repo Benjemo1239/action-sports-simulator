@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TERRAIN, terrainHeight, createRun, stepRun } from './physics.js';
+import { createCameraRig } from './camera.js';
 
 const formatTime = (seconds) => {
   const minutes = Math.floor(seconds / 60);
@@ -13,8 +14,11 @@ const finishEl = document.querySelector('[data-finish]');
 const finishTimeEl = document.querySelector('[data-finish-time]');
 const errorEl = document.querySelector('[data-error]');
 const errorMessageEl = document.querySelector('[data-error-message]');
+const pauseMenuEl = document.querySelector('[data-pause-menu]');
+const confirmHomeEl = document.querySelector('[data-confirm-home]');
 const speedEl = document.querySelector('[data-speed]');
 const timeEl = document.querySelector('[data-time]');
+const cameraLabelEl = document.querySelector('[data-camera-label]');
 
 const showError = (message) => {
   loadingEl.hidden = true;
@@ -29,6 +33,7 @@ const start = (renderer) => {
   scene.fog = new THREE.Fog('#0e1622', 70, 340);
 
   const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
+  const cameraRig = createCameraRig(camera);
 
   scene.add(new THREE.HemisphereLight('#bcd7ff', '#2a3542', 1.1));
   const sun = new THREE.DirectionalLight('#ffe8c4', 1.6);
@@ -122,6 +127,9 @@ const start = (renderer) => {
 
   const state = createRun();
   const input = { throttle: false, brake: false, left: false, right: false };
+  let paused = false;
+  let cameraBlend = 0;
+  let cameraTarget = 0;
 
   const keyMap = {
     KeyW: 'throttle',
@@ -134,46 +142,101 @@ const start = (renderer) => {
     ArrowRight: 'right',
   };
 
-  const setInput = (name, value, button) => {
-    input[name] = value;
-    button?.classList.toggle('is-active', value);
+  const clearInput = () => {
+    input.throttle = false;
+    input.brake = false;
+    input.left = false;
+    input.right = false;
+    document.querySelectorAll('[data-input].is-active').forEach((button) => button.classList.remove('is-active'));
+  };
+
+  const setPaused = (value) => {
+    if (state.finished) return;
+    paused = value;
+    pauseMenuEl.hidden = !paused;
+    if (paused) clearInput();
+  };
+
+  const toggleCamera = () => {
+    cameraTarget = cameraTarget === 0 ? 1 : 0;
+    cameraLabelEl.textContent = cameraTarget === 1 ? '1. Person' : '3. Person';
+  };
+
+  const reset = () => {
+    Object.assign(state, createRun());
+    finishEl.hidden = true;
+    pauseMenuEl.hidden = true;
+    confirmHomeEl.hidden = true;
+    paused = false;
+    clearInput();
+    cameraRig.reset(state, cameraBlend);
   };
 
   document.addEventListener('keydown', (event) => {
-    if (event.code === 'KeyR') reset();
+    if (event.code === 'Escape') {
+      event.preventDefault();
+      if (!confirmHomeEl.hidden) {
+        confirmHomeEl.hidden = true;
+        pauseMenuEl.hidden = false;
+      } else if (!state.finished) {
+        setPaused(!paused);
+      }
+      return;
+    }
+    if (event.code === 'KeyC') {
+      toggleCamera();
+      return;
+    }
+    if (event.code === 'KeyR') {
+      reset();
+      return;
+    }
+    if (paused) return;
     const name = keyMap[event.code];
     if (!name) return;
     event.preventDefault();
-    setInput(name, true);
+    input[name] = true;
   });
 
   document.addEventListener('keyup', (event) => {
     const name = keyMap[event.code];
-    if (name) setInput(name, false);
+    if (name) input[name] = false;
+  });
+
+  document.querySelector('[data-pause]')?.addEventListener('click', () => setPaused(!paused));
+  document.querySelector('[data-camera]')?.addEventListener('click', toggleCamera);
+  document.querySelector('[data-resume]')?.addEventListener('click', () => setPaused(false));
+  document.querySelector('[data-restart-menu]')?.addEventListener('click', reset);
+  document.querySelector('[data-restart]')?.addEventListener('click', reset);
+  document.querySelector('[data-home]')?.addEventListener('click', () => {
+    pauseMenuEl.hidden = true;
+    confirmHomeEl.hidden = false;
+  });
+  document.querySelector('[data-confirm-no]')?.addEventListener('click', () => {
+    confirmHomeEl.hidden = true;
+    pauseMenuEl.hidden = false;
+  });
+  document.querySelector('[data-confirm-yes]')?.addEventListener('click', () => {
+    window.location.href = 'index.html';
   });
 
   document.querySelectorAll('[data-input]').forEach((button) => {
     const name = button.dataset.input;
     button.addEventListener('pointerdown', (event) => {
       event.preventDefault();
+      if (paused) return;
       button.setPointerCapture(event.pointerId);
-      setInput(name, true, button);
+      input[name] = true;
+      button.classList.add('is-active');
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      button.addEventListener(type, () => setInput(name, false, button));
+      button.addEventListener(type, () => {
+        input[name] = false;
+        button.classList.remove('is-active');
+      });
     }
   });
 
-  const reset = () => {
-    Object.assign(state, createRun());
-    finishEl.hidden = true;
-    camera.position.set(0, terrainHeight(0, TERRAIN.startZ) + 5, TERRAIN.startZ - 9);
-  };
-
-  document.querySelector('[data-restart]')?.addEventListener('click', reset);
-
-  const forward = new THREE.Vector3();
-  const desiredCamera = new THREE.Vector3();
   const clock = new THREE.Clock();
 
   reset();
@@ -182,7 +245,11 @@ const start = (renderer) => {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
 
-    if (!state.finished) {
+    if (!state.finished && !paused) {
+      const blendStep = dt / 0.6;
+      if (cameraBlend < cameraTarget) cameraBlend = Math.min(cameraBlend + blendStep, cameraTarget);
+      else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
+
       stepRun(state, input, dt);
 
       if (state.finished) {
@@ -193,22 +260,10 @@ const start = (renderer) => {
       player.position.set(state.x, terrainHeight(state.x, state.z), state.z);
       player.rotation.y = state.heading;
       const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-      const steerAuthority = Math.min(state.speed / 6, 1);
+      const steerAuthority = Math.min(Math.abs(state.speed) / 6, 1);
       player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);
 
-      forward.set(Math.sin(state.heading), 0, Math.cos(state.heading));
-      desiredCamera.set(
-        state.x - forward.x * 9,
-        player.position.y + 4.5,
-        state.z - forward.z * 9,
-      );
-      desiredCamera.y = Math.max(desiredCamera.y, terrainHeight(desiredCamera.x, desiredCamera.z) + 1.5);
-      camera.position.lerp(desiredCamera, 1 - Math.pow(0.001, dt));
-      camera.lookAt(
-        state.x + forward.x * 6,
-        player.position.y + 1.2,
-        state.z + forward.z * 6,
-      );
+      cameraRig.update(state, dt, cameraBlend);
 
       const kmh = Math.round(Math.abs(state.speed) * 3.6);
       speedEl.textContent = state.speed < -0.3 ? `↩ ${kmh}` : String(kmh);

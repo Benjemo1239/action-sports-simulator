@@ -23,18 +23,24 @@
     <div id="scene" class="scene" role="img" aria-label="3D-Ansicht der Ski-Abfahrt"></div>
 
     <header class="ski-hud">
-      <a class="button button--ghost button--small" href="index.html">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H5m4-4-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Startseite
-      </a>
-      <div class="ski-hud__stats" aria-live="off">
-        <div>
-          <strong data-speed>0</strong>
-          <span>km/h</span>
-        </div>
-        <div>
-          <strong data-time>0:00.0</strong>
-          <span>Zeit</span>
+      <button class="button button--ghost button--small" type="button" data-pause aria-label="Pausemenü öffnen">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Menü
+      </button>
+      <div class="ski-hud__right">
+        <button class="button button--ghost button--small" type="button" data-camera aria-label="Kamera-Perspektive wechseln">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h3l1.5-2h5L14 7h3v9H3V7Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="10" cy="11" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span data-camera-label>3. Person</span>
+        </button>
+        <div class="ski-hud__stats" aria-live="off">
+          <div>
+            <strong data-speed>0</strong>
+            <span>km/h</span>
+          </div>
+          <div>
+            <strong data-time>0:00.0</strong>
+            <span>Zeit</span>
+          </div>
         </div>
       </div>
     </header>
@@ -67,6 +73,26 @@
       <div class="ski-overlay__actions">
         <button class="button" type="button" data-restart>Nochmal fahren</button>
         <a class="button button--ghost" href="index.html">Zur Startseite</a>
+      </div>
+    </div>
+
+    <div class="ski-overlay" data-pause-menu hidden>
+      <p class="eyebrow">Pause</p>
+      <h1>Spiel <span>pausiert</span></h1>
+      <div class="ski-overlay__actions ski-overlay__actions--column">
+        <button class="button" type="button" data-resume>Weiterfahren</button>
+        <button class="button button--ghost" type="button" data-restart-menu>Strecke neu starten</button>
+        <button class="button button--ghost" type="button" data-home>Zurück zum Hauptmenü</button>
+      </div>
+    </div>
+
+    <div class="ski-overlay" data-confirm-home hidden>
+      <p class="eyebrow">Sicherheitsabfrage</p>
+      <h1>Zur Startseite <span>wechseln?</span></h1>
+      <p>Der aktuelle Lauf und deine Zeit gehen verloren.</p>
+      <div class="ski-overlay__actions">
+        <button class="button" type="button" data-confirm-yes>Ja, zurück zur Startseite</button>
+        <button class="button button--ghost" type="button" data-confirm-no>Abbrechen</button>
       </div>
     </div>
 
