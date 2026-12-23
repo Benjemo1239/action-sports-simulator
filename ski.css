@@ -36,6 +36,17 @@
   pointer-events: none;
 }
 
+.mode-badge {
+  align-self: center;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(8, 11, 16, 0.55);
+  color: var(--ski);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
 .ski-hud__right .button {
   pointer-events: auto;
 }

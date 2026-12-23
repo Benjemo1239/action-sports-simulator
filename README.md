@@ -29,7 +29,7 @@ Das Menü bietet „Weiterfahren“, „Strecke neu starten“ und „Zurück zu
 
 ## Snowboard-Prototyp
 
-Der Snowboard-Prototyp liegt unter [snowboard.html](snowboard.html). Er nutzt dieselbe Welt, Physik, Kamera und denselben Sound wie das Ski-Spiel, hat aber ein eigenes Snowboard-Modell mit Sideways-Haltung und eine eigene, lokal gespeicherte Bestzeit. Steuerung wie beim Ski-Prototyp: `W`/`S` Gas/Bremse, `A`/`D` Kurven, `Leertaste` Springen (in der Luft Flips/Spins), `C` Kamera, `ESC` Pause.
+Der Snowboard-Prototyp liegt unter [snowboard.html](snowboard.html). Ski und Snowboard teilen sich dasselbe Spiel (`game.js`) und können im Pause-Menü oder per Taste `M` gewechselt werden, ohne die Seite neu zu laden. Snowboard hat eine eigene, lokal gespeicherte Bestzeit und eine angepasste Physik (trägeres Lenken, mehr Gleitreibung, höherer Ollie). Steuerung wie beim Ski-Prototyp: `W`/`S` Gas/Bremse, `A`/`D` Kurven, `Leertaste` Springen (in der Luft Flips/Spins), `C` Kamera, `ESC` Pause, `M` Sportart wechseln.
 
 ## Lokal testen
 
@@ -56,8 +56,8 @@ Anschließend [http://127.0.0.1:8000](http://127.0.0.1:8000) im Browser öffnen.
 - `script.js`: Navigation, Dialoge und lokale Speicherung der Startseite
 - `ski.html`: Seite des 3D-Ski-Prototypen
 - `ski.css`: Styling des 3D-Ski-Prototypen (HUD, Overlays, Touch-Steuerung)
-- `ski.js`: Three.js-Szene und Spiellogik des Prototypen
-- `physics.js`: Physik des Skifahrers (Kräfte, Hang, Reibung)
+- `game.js`: Gemeinsames Spiel für Ski und Snowboard mit Modus-Wechsel (Taste `M` oder Pause-Menü)
+- `physics.js`: Physik (Kräfte, Hang, Reibung) mit optionalem Tuning pro Sportart
 - `camera.js`: First-/Third-Person-Kamera mit sanftem Perspektivwechsel
 - `world.js`: Generiert die Strecke mit freier Piste und Wald-/Felsengebieten
 - `assets/`: Lokale Bildassets

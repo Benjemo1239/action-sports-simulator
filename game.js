@@ -4,6 +4,11 @@ import { createCameraRig } from './camera.js';
 import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
 import { createAudio } from './audio.js';
 
+const MODE_TUNING = {
+  ski: {},
+  snowboard: { steerRate: 1.5, thrust: 1.3, frictionKinetic: 0.03, frictionStatic: 0.05, jumpVelocity: 6.5 },
+};
+
 const formatTime = (seconds) => {
   const minutes = Math.floor(seconds / 60);
   const rest = seconds - minutes * 60;
@@ -27,6 +32,9 @@ const newBestEl = document.querySelector('[data-new-best]');
 const trickEl = document.querySelector('[data-trick]');
 const muteEl = document.querySelector('[data-mute]');
 const muteLabelEl = document.querySelector('[data-mute-label]');
+const modeLabelEl = document.querySelector('[data-mode-label]');
+
+let currentMode = document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
 
 const audio = createAudio();
 document.addEventListener('keydown', () => audio.start(), { once: true });
@@ -37,11 +45,9 @@ muteEl?.addEventListener('click', () => {
   if (muteLabelEl) muteLabelEl.textContent = muted ? 'Stumm' : 'Sound';
 });
 
-const bestTimeKey = 'ass-snowboard-best-time';
-
 const getBestTime = () => {
   try {
-    const value = window.localStorage.getItem(bestTimeKey);
+    const value = window.localStorage.getItem(`ass-${currentMode}-best-time`);
     return value === null ? null : Number.parseFloat(value);
   } catch {
     return null;
@@ -50,7 +56,7 @@ const getBestTime = () => {
 
 const saveBestTime = (time) => {
   try {
-    window.localStorage.setItem(bestTimeKey, String(time));
+    window.localStorage.setItem(`ass-${currentMode}-best-time`, String(time));
   } catch {
     return;
   }
@@ -155,7 +161,7 @@ const start = (renderer) => {
 
   const gatePostGeometry = new THREE.CylinderGeometry(0.1, 0.1, 3, 8);
   const gatePostMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.6 });
-  const gateBarMaterial = new THREE.MeshStandardMaterial({ color: '#d2f56a', emissive: '#d2f56a', emissiveIntensity: 0.3 });
+  const gateBarMaterial = new THREE.MeshStandardMaterial({ color: '#a9e2ff', emissive: '#a9e2ff', emissiveIntensity: 0.3 });
   for (const gate of world.gates) {
     const group = new THREE.Group();
     for (const side of [-1, 1]) {
@@ -233,78 +239,123 @@ const start = (renderer) => {
   }
   const banner = new THREE.Mesh(
     new THREE.BoxGeometry(12.6, 1.1, 0.25),
-    new THREE.MeshStandardMaterial({ color: '#d2f56a', emissive: '#d2f56a', emissiveIntensity: 0.35 }),
+    new THREE.MeshStandardMaterial({ color: '#a9e2ff', emissive: '#a9e2ff', emissiveIntensity: 0.35 }),
   );
   banner.position.y = 5;
   gate.add(banner);
   gate.position.set(centerX(TERRAIN.finishZ), terrainHeight(centerX(TERRAIN.finishZ), TERRAIN.finishZ), TERRAIN.finishZ);
   scene.add(gate);
 
-  const player = new THREE.Group();
-  const rider = new THREE.Group();
-
-  const boardMaterial = new THREE.MeshStandardMaterial({ color: '#8e6bff', roughness: 0.5 });
-  const board = new THREE.Group();
-  const boardMain = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 1.4), boardMaterial);
-  boardMain.position.z = 0.1;
-  board.add(boardMain);
-  for (const end of [-1, 1]) {
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.4), boardMaterial);
-    tip.position.set(0, 0.09, 0.1 + end * 0.85);
-    tip.rotation.x = -end * 0.4;
-    board.add(tip);
-  }
-  board.position.y = 0.06;
-  player.add(board);
+  let player;
+  let rider;
 
   const pantsMaterial = new THREE.MeshStandardMaterial({ color: '#1a2433', roughness: 0.8 });
-  const jacketMaterial = new THREE.MeshStandardMaterial({ color: '#2bd9c7', roughness: 0.7 });
-  const helmetMaterial = new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: 0.35 });
   const skinMaterial = new THREE.MeshStandardMaterial({ color: '#e8b48c', roughness: 0.6 });
+  const helmetMaterial = new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: 0.35 });
   const goggleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.2, metalness: 0.4 });
 
-  for (const zSide of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.5, 4, 8), pantsMaterial);
-    leg.position.set(0, 0.45, zSide * 0.22);
-    leg.rotation.x = zSide * 0.15;
-    rider.add(leg);
-  }
+  const buildPlayer = (mode) => {
+    if (player) scene.remove(player);
+    player = new THREE.Group();
+    rider = new THREE.Group();
 
-  const jacket = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.5, 4, 8), jacketMaterial);
-  jacket.position.set(0, 1.1, 0);
-  jacket.rotation.x = 0.15;
-  rider.add(jacket);
+    const jacketMaterial = new THREE.MeshStandardMaterial({
+      color: mode === 'ski' ? '#ff7a59' : '#2bd9c7',
+      roughness: 0.7,
+    });
 
-  for (const zSide of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.4, 4, 8), jacketMaterial);
-    arm.position.set(0.3, 1.2, zSide * 0.22);
-    arm.rotation.x = zSide * 0.5;
-    arm.rotation.z = -0.4;
-    rider.add(arm);
-  }
+    if (mode === 'ski') {
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.5, 4, 8), pantsMaterial);
+        leg.position.set(side * 0.14, 0.45, 0);
+        leg.rotation.x = 0.25;
+        rider.add(leg);
+      }
+    } else {
+      const boardMaterial = new THREE.MeshStandardMaterial({ color: '#8e6bff', roughness: 0.5 });
+      const board = new THREE.Group();
+      const boardMain = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 1.4), boardMaterial);
+      boardMain.position.z = 0.1;
+      board.add(boardMain);
+      for (const end of [-1, 1]) {
+        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.4), boardMaterial);
+        tip.position.set(0, 0.09, 0.1 + end * 0.85);
+        tip.rotation.x = -end * 0.4;
+        board.add(tip);
+      }
+      board.position.y = 0.06;
+      player.add(board);
+      for (const zSide of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.5, 4, 8), pantsMaterial);
+        leg.position.set(0, 0.45, zSide * 0.22);
+        leg.rotation.x = zSide * 0.15;
+        rider.add(leg);
+      }
+    }
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), skinMaterial);
-  head.position.set(0, 1.62, 0.05);
-  rider.add(head);
+    const jacket = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.5, 4, 8), jacketMaterial);
+    jacket.position.set(0, 1.1, mode === 'ski' ? 0.05 : 0);
+    jacket.rotation.x = mode === 'ski' ? 0.2 : 0.15;
+    rider.add(jacket);
 
-  const helmet = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
-    helmetMaterial,
-  );
-  helmet.position.set(0, 1.65, 0.03);
-  rider.add(helmet);
+    if (mode === 'ski') {
+      for (const side of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.4, 4, 8), jacketMaterial);
+        arm.position.set(side * 0.36, 1.2, 0.12);
+        arm.rotation.x = 0.6;
+        arm.rotation.z = side * 0.25;
+        rider.add(arm);
+      }
+    } else {
+      for (const zSide of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.4, 4, 8), jacketMaterial);
+        arm.position.set(0.3, 1.2, zSide * 0.22);
+        arm.rotation.x = zSide * 0.5;
+        arm.rotation.z = -0.4;
+        rider.add(arm);
+      }
+      rider.rotation.y = 0.35;
+    }
 
-  const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.08), goggleMaterial);
-  goggles.position.set(0, 1.63, 0.22);
-  rider.add(goggles);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), skinMaterial);
+    head.position.set(0, 1.62, mode === 'ski' ? 0.12 : 0.05);
+    rider.add(head);
 
-  rider.rotation.y = 0.35;
-  player.add(rider);
-  player.rotation.order = 'YXZ';
-  player.traverse((child) => {
-    if (child.isMesh) child.castShadow = true;
-  });
-  scene.add(player);
+    const helmet = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      helmetMaterial,
+    );
+    helmet.position.set(0, 1.65, mode === 'ski' ? 0.1 : 0.03);
+    rider.add(helmet);
+
+    const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.08), goggleMaterial);
+    goggles.position.set(0, 1.63, mode === 'ski' ? 0.28 : 0.22);
+    rider.add(goggles);
+
+    if (mode === 'ski') {
+      const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
+      for (const side of [-1, 1]) {
+        const ski = new THREE.Group();
+        const skiMain = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 1.8), skiMaterial);
+        skiMain.position.z = 0.25;
+        const skiTip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.55), skiMaterial);
+        skiTip.position.set(0, 0.11, 1.32);
+        skiTip.rotation.x = -0.45;
+        ski.add(skiMain, skiTip);
+        ski.position.set(side * 0.18, 0.06, 0.35);
+        player.add(ski);
+      }
+    }
+
+    player.add(rider);
+    player.rotation.order = 'YXZ';
+    player.traverse((child) => {
+      if (child.isMesh) child.castShadow = true;
+    });
+    scene.add(player);
+  };
+
+  buildPlayer(currentMode);
 
   const state = createRun();
   const input = { throttle: false, brake: false, left: false, right: false };
@@ -360,6 +411,13 @@ const start = (renderer) => {
     cameraRig.reset(state, cameraBlend);
   };
 
+  const switchMode = () => {
+    currentMode = currentMode === 'ski' ? 'snowboard' : 'ski';
+    buildPlayer(currentMode);
+    if (modeLabelEl) modeLabelEl.textContent = currentMode === 'ski' ? 'Ski' : 'Snowboard';
+    reset();
+  };
+
   document.addEventListener('keydown', (event) => {
     if (event.code === 'Escape') {
       event.preventDefault();
@@ -377,6 +435,10 @@ const start = (renderer) => {
     }
     if (event.code === 'KeyR') {
       reset();
+      return;
+    }
+    if (event.code === 'KeyM') {
+      switchMode();
       return;
     }
     if (paused) return;
@@ -397,6 +459,7 @@ const start = (renderer) => {
   document.querySelector('[data-resume]')?.addEventListener('click', () => setPaused(false));
   document.querySelector('[data-restart-menu]')?.addEventListener('click', reset);
   document.querySelector('[data-restart]')?.addEventListener('click', reset);
+  document.querySelector('[data-switch-mode]')?.addEventListener('click', switchMode);
   document.querySelector('[data-home]')?.addEventListener('click', () => {
     pauseMenuEl.hidden = true;
     confirmHomeEl.hidden = false;
@@ -439,7 +502,7 @@ const start = (renderer) => {
       if (cameraBlend < cameraTarget) cameraBlend = Math.min(cameraBlend + blendStep, cameraTarget);
       else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
 
-      stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails);
+      stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails, MODE_TUNING[currentMode]);
 
       if (state.finished) {
         finishTimeEl.textContent = formatTime(state.time);
