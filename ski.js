@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TERRAIN, terrainHeight, createRun, stepRun } from './physics.js';
 import { createCameraRig } from './camera.js';
+import { createWorld } from './world.js';
 
 const formatTime = (seconds) => {
   const minutes = Math.floor(seconds / 60);
@@ -54,18 +55,15 @@ const start = (renderer) => {
   );
   scene.add(terrain);
 
+  const world = createWorld();
   const obstacles = [];
 
   const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.32, 1.4, 6);
   const crownGeometry = new THREE.ConeGeometry(1.5, 4.2, 7);
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#3a2f28', roughness: 1 });
   const crownMaterial = new THREE.MeshStandardMaterial({ color: '#1d3a34', roughness: 1, flatShading: true });
-  for (let i = 0; i < 170; i += 1) {
-    const x = (Math.random() - 0.5) * (TERRAIN.width - 16);
-    const z = 24 + Math.random() * (TERRAIN.length - 60);
-    if (z < 40 && Math.abs(x) < 12) continue;
+  for (const { x, z, scale } of world.trees) {
     const tree = new THREE.Group();
-    const scale = 0.7 + Math.random() * 0.8;
     const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
     trunk.position.y = 0.7 * scale;
     const crown = new THREE.Mesh(crownGeometry, crownMaterial);
@@ -79,11 +77,8 @@ const start = (renderer) => {
 
   const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
   const rockMaterial = new THREE.MeshStandardMaterial({ color: '#6b7683', roughness: 1, flatShading: true });
-  for (let i = 0; i < 36; i += 1) {
-    const x = (Math.random() - 0.5) * (TERRAIN.width - 16);
-    const z = 30 + Math.random() * (TERRAIN.length - 70);
+  for (const { x, z, scale } of world.rocks) {
     const rock = new THREE.Mesh(rockGeometry, rockMaterial);
-    const scale = 0.4 + Math.random() * 1.1;
     rock.scale.set(scale, scale * 0.7, scale);
     rock.position.set(x, terrainHeight(x, z) + scale * 0.3, z);
     rock.rotation.set(Math.random(), Math.random(), Math.random());
@@ -119,11 +114,11 @@ const start = (renderer) => {
     new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: 0.4 }),
   );
   head.position.y = 1.95;
-  const skiGeometry = new THREE.BoxGeometry(0.12, 0.05, 1.9);
+  const skiGeometry = new THREE.BoxGeometry(0.12, 0.05, 2.2);
   const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
   for (const side of [-1, 1]) {
     const ski = new THREE.Mesh(skiGeometry, skiMaterial);
-    ski.position.set(side * 0.18, 0.06, 0.15);
+    ski.position.set(side * 0.18, 0.06, 0.35);
     player.add(ski);
   }
   player.add(body, head);
@@ -265,6 +260,7 @@ const start = (renderer) => {
       player.position.set(state.x, terrainHeight(state.x, state.z), state.z);
       player.rotation.y = state.heading;
       player.rotation.x = THREE.MathUtils.lerp(player.rotation.x, state.stun > 0 ? 1.25 : 0, 0.12);
+      head.visible = cameraBlend < 0.5;
       const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
       const steerAuthority = Math.min(Math.abs(state.speed) / 6, 1);
       player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);
