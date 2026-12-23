@@ -1,7 +1,7 @@
 export const TERRAIN = {
   width: 260,
   length: 1700,
-  slope: 0.16,
+  slope: 0.18,
   finishZ: 1560,
   startZ: 6,
 };
@@ -13,13 +13,15 @@ export const terrainHeight = (x, z) =>
 
 const GRAVITY = 9.81;
 const AIR_DENSITY = 1.2;
-const DRAG_AREA = 0.45;
+const DRAG_AREA = 0.35;
 const MASS = 85;
 const DRAG = (0.5 * AIR_DENSITY * DRAG_AREA) / MASS;
-const ROLL_FRICTION = 0.04;
-const THRUST = 3;
+const FRICTION_KINETIC = 0.04;
+const FRICTION_STATIC = 0.06;
+const THRUST = 1.5;
 const BRAKE = 6;
 const STEER_RATE = 1.9;
+const STAND_STILL = 0.05;
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
@@ -37,9 +39,9 @@ export const stepRun = (state, input, dt) => {
   if (state.finished) return;
 
   const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-  const steerAuthority = Math.min(state.speed / 6, 1);
+  const steerAuthority = Math.min(Math.abs(state.speed) / 6, 1);
 
-  if (!state.started && (input.throttle || input.brake || state.speed > 0)) state.started = true;
+  if (!state.started && (input.throttle || input.brake || state.speed !== 0)) state.started = true;
   if (state.started) state.time += dt;
 
   const ds = 0.5;
@@ -51,14 +53,41 @@ export const stepRun = (state, input, dt) => {
   const cosSlope = 1 / Math.sqrt(1 + grade * grade);
   const sinSlope = grade * cosSlope;
 
-  let acceleration = -GRAVITY * sinSlope;
-  acceleration -= ROLL_FRICTION * GRAVITY * cosSlope;
-  acceleration -= DRAG * state.speed * state.speed;
-  if (input.throttle) acceleration += THRUST;
-  if (input.brake) acceleration -= BRAKE;
+  const gravity = -GRAVITY * sinSlope;
+  const drag = -DRAG * state.speed * Math.abs(state.speed);
+  const thrust = input.throttle ? THRUST : 0;
+  const normalForce = GRAVITY * cosSlope;
 
-  state.speed = Math.max(0, state.speed + acceleration * dt);
-  state.heading += steerInput * STEER_RATE * steerAuthority * dt;
+  let acceleration;
+  if (Math.abs(state.speed) > STAND_STILL) {
+    const direction = Math.sign(state.speed);
+    const friction = -FRICTION_KINETIC * normalForce * direction;
+    const brake = input.brake ? -BRAKE * direction : 0;
+    acceleration = gravity + drag + thrust + friction + brake;
+  } else {
+    let resting = gravity + thrust;
+    if (input.brake) {
+      resting -= Math.sign(resting) * Math.min(BRAKE, Math.abs(resting));
+    }
+    if (Math.abs(resting) <= FRICTION_STATIC * normalForce) {
+      state.speed = 0;
+      acceleration = 0;
+    } else {
+      const direction = Math.sign(resting);
+      acceleration = resting - direction * FRICTION_KINETIC * normalForce;
+      if (Math.sign(acceleration) !== direction) {
+        state.speed = 0;
+        acceleration = 0;
+      }
+    }
+  }
+
+  let nextSpeed = state.speed + acceleration * dt;
+  if (Math.sign(nextSpeed) !== Math.sign(state.speed) && state.speed !== 0) nextSpeed = 0;
+  state.speed = nextSpeed;
+
+  const rollDirection = state.speed < 0 ? -1 : 1;
+  state.heading += steerInput * STEER_RATE * steerAuthority * rollDirection * dt;
   state.x += Math.sin(state.heading) * state.speed * dt;
   state.z += Math.cos(state.heading) * state.speed * dt;
   state.x = clamp(state.x, -TERRAIN.width / 2 + 4, TERRAIN.width / 2 - 4);
