@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b10">
+  <meta name="description" content="Action Sports Simulator: Entdecke die Welten von Ski und Mountainbike.">
+  <title>Action Sports Simulator — Ski & MTB</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+  <header class="site-header" data-header>
+    <div class="shell header-inner">
+      <a class="brand" href="#main" aria-label="Action Sports Simulator Startseite">
+        <svg class="brand__mark" viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M4 31 16 8l6 11 4-7 10 19H4Z" fill="currentColor"/>
+          <path d="m12 31 8-14 8 14H12Z" fill="#080b10" opacity=".45"/>
+        </svg>
+        <span class="brand__text">ACTION SPORTS<small>SIMULATOR</small></span>
+      </a>
+
+      <nav class="main-nav" id="main-nav" aria-label="Hauptnavigation">
+        <a href="#sportarten">Sportarten</a>
+        <a href="#concept">Concept</a>
+        <a href="#footer">Projekt</a>
+      </nav>
+
+      <a class="button button--small header-cta" href="#sportarten">
+        Sportart wählen
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+
+      <button class="menu-toggle" type="button" aria-label="Menü öffnen" aria-controls="main-nav" aria-expanded="false">
+        <span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="shell hero__content">
+        <p class="eyebrow"><span></span> Concept Experience / 01</p>
+        <h1 id="hero-title">ACTION<br><span>SPORTS</span><br>SIMULATOR</h1>
+        <p class="hero__lead">Zwei Welten. Ein Simulator.<br>Entdecke die Berge im Ski-Modus oder finde deine Linie im MTB-Park.</p>
+        <div class="hero__actions">
+          <a class="button" href="#sportarten">
+            Sportart wählen
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="button button--ghost" href="#concept">Concept entdecken</a>
+        </div>
+      </div>
+
+      <div class="shell hero__footer">
+        <ul class="hero__facts" aria-label="Spielmerkmale">
+          <li><strong>02</strong><span>Sportwelten</span></li>
+          <li><strong>1st / 3rd</strong><span>Perspektiven</span></li>
+          <li><strong>Sim + Arcade</strong><span>Gameplay-Mix</span></li>
+        </ul>
+        <a class="scroll-cue" href="#sportarten">
+          <span>Entdecken</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v13m-5-5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+    </section>
+
+    <section class="sports section" id="sportarten" aria-labelledby="sports-title">
+      <div class="shell">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">01 / Sportarten</p>
+            <h2 id="sports-title">Wähle deine<br><span>Disziplin.</span></h2>
+          </div>
+          <p class="section-heading__copy">Von der präparierten Piste bis zum technischen Trail: Jede Sportart erhält eine eigene, frei erkundbare Spielwelt.</p>
+        </div>
+
+        <div class="sport-grid">
+          <article class="sport-card sport-card--ski" data-sport-card="ski">
+            <img class="sport-card__image" src="assets/ski.svg" alt="" loading="lazy">
+            <div class="sport-card__shade"></div>
+            <div class="sport-card__top">
+              <span class="sport-card__number">01</span>
+              <span class="sport-card__tag">Alpine / Freeride</span>
+              <span class="preferred-badge" hidden>Deine Wahl</span>
+            </div>
+            <div class="sport-card__content">
+              <p class="sport-card__kicker">Conquer the mountain</p>
+              <h3>SKI</h3>
+              <p>Finde schnelle Lines, meistere Abfahrten und erlebe die Berge aus erster oder dritter Perspektive.</p>
+              <ul class="tag-list" aria-label="Mögliche Ski-Inhalte">
+                <li>Abfahrten</li>
+                <li>Freeride</li>
+                <li>Tricks</li>
+              </ul>
+              <button class="sport-card__button" type="button" data-sport="ski" aria-haspopup="dialog">
+                Ski auswählen
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </article>
+
+          <article class="sport-card sport-card--mtb" data-sport-card="mtb">
+            <img class="sport-card__image" src="assets/mtb.svg" alt="" loading="lazy">
+            <div class="sport-card__shade"></div>
+            <div class="sport-card__top">
+              <span class="sport-card__number">02</span>
+              <span class="sport-card__tag">Trail / Bikepark</span>
+              <span class="preferred-badge" hidden>Deine Wahl</span>
+            </div>
+            <div class="sport-card__content">
+              <p class="sport-card__kicker">Own every line</p>
+              <h3>MTB</h3>
+              <p>Springe über Roots, fliege durch den Bikepark und finde deine eigene Linie im Gelände.</p>
+              <ul class="tag-list" aria-label="Mögliche MTB-Inhalte">
+                <li>Trails</li>
+                <li>Jumps</li>
+                <li>Tricks</li>
+              </ul>
+              <button class="sport-card__button" type="button" data-sport="mtb" aria-haspopup="dialog">
+                MTB auswählen
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="concept section" id="concept" aria-labelledby="concept-title">
+      <div class="shell">
+        <div class="section-heading section-heading--compact">
+          <div>
+            <p class="eyebrow">02 / Concept</p>
+            <h2 id="concept-title">Realität trifft<br><span>Arcade.</span></h2>
+          </div>
+          <p class="section-heading__copy">Der Simulator verbindet realistische Bewegung mit unmittelbarer, arcade-artiger Steuerung.</p>
+        </div>
+
+        <div class="concept-grid">
+          <article class="concept-item">
+            <span class="concept-item__number">01</span>
+            <h3>Freies Erkunden</h3>
+            <p>Entdecke abgegrenzte Ski- und MTB-Gebiete jenseits fester Strecken und Challenge-Routen.</p>
+          </article>
+          <article class="concept-item">
+            <span class="concept-item__number">02</span>
+            <h3>Deine Perspektive</h3>
+            <p>Wechsle zwischen First- und Third-Person-Perspektive für Simulation oder bessere Übersicht.</p>
+          </article>
+          <article class="concept-item">
+            <span class="concept-item__number">03</span>
+            <h3>Dein Fortschritt</h3>
+            <p>Ausrüstung, Tricks, Challenges und Highscores bilden später die Grundlage deiner Karriere.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing" aria-labelledby="closing-title">
+      <div class="shell closing__inner">
+        <p class="eyebrow">Ready when you are</p>
+        <h2 id="closing-title">Dein Drop.<br><span>Deine Linie.</span></h2>
+        <a class="button" href="#sportarten">Jetzt Sportart wählen</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="footer">
+    <div class="shell footer-inner">
+      <a class="brand brand--footer" href="#main" aria-label="Zur Startseite">
+        <svg class="brand__mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M4 31 16 8l6 11 4-7 10 19H4Z" fill="currentColor"/></svg>
+        <span class="brand__text">ACTION SPORTS<small>SIMULATOR</small></span>
+      </a>
+      <p>Concept Version 0.1 · <span data-year></span></p>
+      <a href="#main">Nach oben ↑</a>
+    </div>
+  </footer>
+
+  <dialog class="sport-dialog" id="sport-dialog" aria-labelledby="dialog-title">
+    <button class="dialog-close" type="button" data-close-dialog aria-label="Dialog schließen">×</button>
+    <p class="eyebrow" id="dialog-kicker">Sportart auswählen</p>
+    <h2 id="dialog-title"></h2>
+    <p id="dialog-description"></p>
+    <ul class="dialog-features" id="dialog-features"></ul>
+    <div class="dialog-actions">
+      <button class="button" id="save-sport" type="button">Als Lieblingssportart speichern</button>
+      <button class="button button--ghost" type="button" data-close-dialog>Zurück</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
