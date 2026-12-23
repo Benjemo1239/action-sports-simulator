@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14202c"/>
+      <stop offset=".58" stop-color="#0b1118"/>
+      <stop offset="1" stop-color="#070a0e"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#b9e7ff" stop-opacity=".52"/>
+      <stop offset=".35" stop-color="#7fb7d4" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#7fb7d4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b8d3e2"/>
+      <stop offset=".5" stop-color="#587387"/>
+      <stop offset="1" stop-color="#1a2935"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4b5144"/>
+      <stop offset="1" stop-color="#171c18"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset=".45" stop-color="#070a0e" stop-opacity="0"/>
+      <stop offset="1" stop-color="#070a0e"/>
+    </linearGradient>
+    <g id="pine">
+      <path d="M0-90-34-28h18l-28 42h34v38h20V14h34L16-28h18Z" fill="#0a1212"/>
+    </g>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <circle cx="1450" cy="230" r="360" fill="url(#glow)"/>
+  <circle cx="1450" cy="230" r="74" fill="#d9edf5" opacity=".72"/>
+  <g fill="#d9edf5" opacity=".45">
+    <circle cx="180" cy="150" r="2"/><circle cx="340" cy="220" r="1.5"/><circle cx="520" cy="120" r="2"/><circle cx="760" cy="260" r="1.5"/><circle cx="980" cy="140" r="2"/><circle cx="1180" cy="300" r="1.5"/><circle cx="1690" cy="130" r="2"/>
+  </g>
+  <path d="M0 650 240 330l150 190L620 190l280 370 220-230 270 270 230-340 300 330v420H0Z" fill="#1a2833"/>
+  <path d="m240 330 75 95-70-28-45 38-60-12Zm380-140 120 158-115-70-70 70-85-35Zm500 180 100 100-90-45-60 55-70-20Zm500-110 115 127-105-60-70 65-65-30Z" fill="#a9c2d1" opacity=".65"/>
+  <path d="M0 760 360 390l250 270 180-160 250 250 210-180 250 220 220-260 300 300v250H0Z" fill="#101b23"/>
+  <path d="m360 390 105 113-90-45-60 55-55-20Zm430 110 90 90-80-35-50 45-60-25Z" fill="#c2d5df" opacity=".58"/>
+  <path d="M0 1080V790l420-230 340 520Z" fill="url(#snow)" opacity=".72"/>
+  <path d="M0 1080V880l360-180 280 380Z" fill="#d5e5ec" opacity=".18"/>
+  <path d="M1920 1080V730l-420-130-280 480Z" fill="url(#trail)"/>
+  <path d="M1920 1080V850l-360-100-250 330Z" fill="#766f56" opacity=".24"/>
+  <path d="M0 900c280-90 480-60 700 30s420 90 620 10 420-70 600 10v130H0Z" fill="#0a1114"/>
+  <g opacity=".9">
+    <use href="#pine" transform="translate(1120 690) scale(1.2)"/>
+    <use href="#pine" transform="translate(1210 740) scale(.8)"/>
+    <use href="#pine" transform="translate(1320 670) scale(1.5)"/>
+    <use href="#pine" transform="translate(1440 750) scale(.9)"/>
+    <use href="#pine" transform="translate(1550 680) scale(1.35)"/>
+    <use href="#pine" transform="translate(1690 760) scale(1.1)"/>
+    <use href="#pine" transform="translate(1810 680) scale(1.5)"/>
+  </g>
+  <g transform="translate(410 770) rotate(-12)" stroke="#071018" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="0" cy="-118" r="22" fill="#071018" stroke="none"/>
+    <path d="M-5-92-30-20 20 20 58-40M-20-70 45-58M-30-20-70 70M20 20 70 62" fill="none" stroke-width="18"/>
+    <path d="M-110 92 100 50M-100 110 110 68" fill="none" stroke-width="7"/>
+  </g>
+  <g transform="translate(1510 820)" stroke="#090d0c" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="-90" cy="60" r="58" fill="none" stroke-width="10"/>
+    <circle cx="100" cy="60" r="58" fill="none" stroke-width="10"/>
+    <path d="M-90 60-25-35 35 60Zm0 0L100 60-25-35 65-35 100 60M-40-45h45" fill="none" stroke-width="9"/>
+    <circle cx="15" cy="-155" r="20" fill="#090d0c" stroke="none"/>
+    <path d="M5-130-35-55 35-20 65-75M-20-95 55-85M-35-55-70 25M35-20 5 55" fill="none" stroke-width="17"/>
+  </g>
+  <rect width="1920" height="1080" fill="url(#fade)" opacity=".55"/>
+</svg>

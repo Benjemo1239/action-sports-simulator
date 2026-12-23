@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1500" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#193247"/>
+      <stop offset=".55" stop-color="#101d29"/>
+      <stop offset="1" stop-color="#080d13"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#d7f2ff" stop-opacity=".72"/>
+      <stop offset=".3" stop-color="#9bdcff" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#9bdcff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mountain" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8da9ba"/>
+      <stop offset=".45" stop-color="#3c5569"/>
+      <stop offset="1" stop-color="#142432"/>
+    </linearGradient>
+    <linearGradient id="slope" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b8d2df"/>
+      <stop offset=".45" stop-color="#637f91"/>
+      <stop offset="1" stop-color="#1b2c39"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset=".35" stop-color="#070b10" stop-opacity="0"/>
+      <stop offset="1" stop-color="#070b10" stop-opacity=".8"/>
+    </linearGradient>
+    <g id="tree">
+      <path d="M0-100-42-30h22l-34 52h40v48h28V22h40L20-30h22Z" fill="#09141b"/>
+    </g>
+  </defs>
+  <rect width="1200" height="1500" fill="url(#sky)"/>
+  <circle cx="880" cy="270" r="390" fill="url(#glow)"/>
+  <circle cx="880" cy="270" r="82" fill="#e2f3fa" opacity=".8"/>
+  <path d="M0 720 230 390l160 180L620 210l280 400 160-220 140 190v420H0Z" fill="#243b4c"/>
+  <path d="m230 390 90 100-80-40-55 55-65-25Zm390-180 130 186-120-70-75 80-85-40Zm340 180 80 108-75-40-55 55-50-25Z" fill="#d5e7ef" opacity=".82"/>
+  <path d="M0 900 350 480l230 260 190-170 220 230 210-160v660H0Z" fill="url(#mountain)"/>
+  <path d="m350 480 100 112-85-45-60 55-55-20Zm420 90 85 88-75-35-50 45-60-25Z" fill="#e0edf2" opacity=".68"/>
+  <path d="M0 1500V900l400-260 300 360 220-120 280 220v400Z" fill="url(#slope)"/>
+  <path d="M0 1500V1120l360-220 250 300 210-100 180 160 200-80v320Z" fill="#d9e8ee" opacity=".2"/>
+  <path d="M120 1500c180-330 330-410 520-480S960 650 1080 500" fill="none" stroke="#e7f3f7" stroke-opacity=".22" stroke-width="34"/>
+  <path d="M40 1500c200-350 360-430 560-500S970 680 1100 520" fill="none" stroke="#203746" stroke-opacity=".35" stroke-width="8"/>
+  <g>
+    <use href="#tree" transform="translate(110 850) scale(1.2)"/>
+    <use href="#tree" transform="translate(220 920) scale(.8)"/>
+    <use href="#tree" transform="translate(1020 850) scale(1.4)"/>
+    <use href="#tree" transform="translate(1120 960) scale(.9)"/>
+    <use href="#tree" transform="translate(900 800) scale(.75)"/>
+  </g>
+  <g transform="translate(590 1040) rotate(-14)" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="0" cy="-190" r="34" fill="#071018"/>
+    <path d="M-10-150-55-45 25 15 80-85M-40-120 65-95M-55-45-120 95M25 15 105 85" fill="none" stroke="#071018" stroke-width="30"/>
+    <path d="M-200 125 160 55M-185 155 175 85" fill="none" stroke="#071018" stroke-width="12"/>
+    <path d="M-55-45 25 15 80-85" fill="none" stroke="#a9e2ff" stroke-opacity=".35" stroke-width="5"/>
+  </g>
+  <rect width="1200" height="1500" fill="url(#shade)"/>
+</svg>

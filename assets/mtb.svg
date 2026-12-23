@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1500" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#26352e"/>
+      <stop offset=".55" stop-color="#121c19"/>
+      <stop offset="1" stop-color="#080d0c"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#efffc8" stop-opacity=".58"/>
+      <stop offset=".35" stop-color="#d2f56a" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#d2f56a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ridge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#53604c"/>
+      <stop offset=".5" stop-color="#27352d"/>
+      <stop offset="1" stop-color="#101a16"/>
+    </linearGradient>
+    <linearGradient id="dirt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a8060"/>
+      <stop offset=".5" stop-color="#4a4636"/>
+      <stop offset="1" stop-color="#1b1d17"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset=".35" stop-color="#070b09" stop-opacity="0"/>
+      <stop offset="1" stop-color="#070b09" stop-opacity=".82"/>
+    </linearGradient>
+    <g id="pine">
+      <path d="M0-110-48-34h25l-38 58h44v52h34V24h44L23-34h25Z" fill="#08110d"/>
+    </g>
+  </defs>
+  <rect width="1200" height="1500" fill="url(#sky)"/>
+  <circle cx="270" cy="260" r="400" fill="url(#glow)"/>
+  <circle cx="270" cy="260" r="76" fill="#e9f5d5" opacity=".72"/>
+  <path d="M0 720 220 400l170 190L610 230l260 360 180-250 150 200v460H0Z" fill="#26352e"/>
+  <path d="m220 400 90 100-80-40-55 55-65-25Zm390-170 120 170-110-65-70 75-80-40Z" fill="#a8b59a" opacity=".38"/>
+  <path d="M0 900 330 520l240 250 210-180 230 240 190-150v620H0Z" fill="url(#ridge)"/>
+  <path d="M0 1500V960l360-220 260 280 230-140 350 260v360Z" fill="#17231c"/>
+  <path d="M0 1500V1180l330-170 260 190 250-120 370 160v260Z" fill="url(#dirt)"/>
+  <path d="M-80 1500c280-300 480-280 650-420S890 760 1200 620" fill="none" stroke="#b0a47c" stroke-opacity=".22" stroke-width="70"/>
+  <path d="M-80 1500c280-300 480-280 650-420S890 760 1200 620" fill="none" stroke="#272a20" stroke-opacity=".5" stroke-width="8" stroke-dasharray="28 36"/>
+  <g>
+    <use href="#pine" transform="translate(90 850) scale(1.3)"/>
+    <use href="#pine" transform="translate(200 930) scale(.85)"/>
+    <use href="#pine" transform="translate(1020 820) scale(1.5)"/>
+    <use href="#pine" transform="translate(1130 960) scale(1.1)"/>
+    <use href="#pine" transform="translate(900 790) scale(.8)"/>
+    <use href="#pine" transform="translate(420 830) scale(.7)"/>
+  </g>
+  <g transform="translate(600 1080) rotate(-8)" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="-150" cy="130" r="92" fill="#0a0e0c" fill-opacity=".18" stroke="#0a0e0c" stroke-width="16"/>
+    <circle cx="160" cy="130" r="92" fill="#0a0e0c" fill-opacity=".18" stroke="#0a0e0c" stroke-width="16"/>
+    <circle cx="-150" cy="130" r="70" fill="none" stroke="#d2f56a" stroke-opacity=".24" stroke-width="3"/>
+    <circle cx="160" cy="130" r="70" fill="none" stroke="#d2f56a" stroke-opacity=".24" stroke-width="3"/>
+    <path d="M-150 130-45-35 35 130Zm0 0L160 130-45-35 90-35 160 130M-70-55h70" fill="none" stroke="#0a0e0c" stroke-width="15"/>
+    <path d="M-150 130-45-35 35 130M-45-35 90-35 160 130" fill="none" stroke="#d2f56a" stroke-opacity=".32" stroke-width="4"/>
+    <circle cx="20" cy="-240" r="36" fill="#080d0a"/>
+    <path d="M5-200-65-105 25-35 95-125M-45-165 75-145M-65-105-135 15M25-35-20 70" fill="none" stroke="#080d0a" stroke-width="30"/>
+    <path d="M-65-105 25-35 95-125" fill="none" stroke="#d2f56a" stroke-opacity=".3" stroke-width="5"/>
+  </g>
+  <rect width="1200" height="1500" fill="url(#shade)"/>
+</svg>
