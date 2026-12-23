@@ -34,9 +34,11 @@ export const createRun = () => ({
   started: false,
   finished: false,
   stun: 0,
+  nextGate: 0,
+  gatesPassed: 0,
 });
 
-export const stepRun = (state, input, dt, obstacles = []) => {
+export const stepRun = (state, input, dt, obstacles = [], gates = []) => {
   if (state.finished) return;
 
   if (state.stun > 0) state.stun = Math.max(0, state.stun - dt);
@@ -108,6 +110,14 @@ export const stepRun = (state, input, dt, obstacles = []) => {
         state.stun = 1;
         break;
       }
+    }
+  }
+
+  if (state.nextGate < gates.length) {
+    const gate = gates[state.nextGate];
+    if (state.z >= gate.z) {
+      if (Math.abs(state.x - gate.x) <= gate.halfWidth) state.gatesPassed += 1;
+      state.nextGate += 1;
     }
   }
 
