@@ -1,0 +1,284 @@
+import * as THREE from 'three';
+
+const CONFIG = {
+  terrainWidth: 260,
+  terrainLength: 1700,
+  slope: 0.11,
+  finishZ: 1560,
+  startZ: 6,
+  maxSpeed: 30,
+  accelGravity: 3.4,
+  accelThrottle: 7,
+  decelBrake: 12,
+  friction: 0.55,
+  steerRate: 1.9,
+};
+
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+const terrainHeight = (x, z) =>
+  -z * CONFIG.slope +
+  Math.sin(x * 0.045) * Math.cos(z * 0.035) * 3 +
+  Math.sin(x * 0.02 + z * 0.02) * 5;
+
+const formatTime = (seconds) => {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds - minutes * 60;
+  return `${minutes}:${rest.toFixed(1).padStart(4, '0')}`;
+};
+
+const container = document.querySelector('#scene');
+const loadingEl = document.querySelector('[data-loading]');
+const finishEl = document.querySelector('[data-finish]');
+const finishTimeEl = document.querySelector('[data-finish-time]');
+const errorEl = document.querySelector('[data-error]');
+const errorMessageEl = document.querySelector('[data-error-message]');
+const speedEl = document.querySelector('[data-speed]');
+const timeEl = document.querySelector('[data-time]');
+
+const showError = (message) => {
+  loadingEl.hidden = true;
+  finishEl.hidden = true;
+  errorMessageEl.textContent = message;
+  errorEl.hidden = false;
+};
+
+const start = (renderer) => {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#0e1622');
+  scene.fog = new THREE.Fog('#0e1622', 70, 340);
+
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
+
+  scene.add(new THREE.HemisphereLight('#bcd7ff', '#2a3542', 1.1));
+  const sun = new THREE.DirectionalLight('#ffe8c4', 1.6);
+  sun.position.set(-80, 120, -60);
+  scene.add(sun);
+
+  const terrainGeometry = new THREE.PlaneGeometry(CONFIG.terrainWidth, CONFIG.terrainLength, 80, 420);
+  terrainGeometry.rotateX(-Math.PI / 2);
+  terrainGeometry.translate(0, 0, CONFIG.terrainLength / 2);
+  const terrainPositions = terrainGeometry.attributes.position;
+  for (let i = 0; i < terrainPositions.count; i += 1) {
+    terrainPositions.setY(i, terrainHeight(terrainPositions.getX(i), terrainPositions.getZ(i)));
+  }
+  terrainGeometry.computeVertexNormals();
+  const terrain = new THREE.Mesh(
+    terrainGeometry,
+    new THREE.MeshStandardMaterial({ color: '#dfe9f2', roughness: 0.95, flatShading: true }),
+  );
+  scene.add(terrain);
+
+  const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.32, 1.4, 6);
+  const crownGeometry = new THREE.ConeGeometry(1.5, 4.2, 7);
+  const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#3a2f28', roughness: 1 });
+  const crownMaterial = new THREE.MeshStandardMaterial({ color: '#1d3a34', roughness: 1, flatShading: true });
+  for (let i = 0; i < 170; i += 1) {
+    const x = (Math.random() - 0.5) * (CONFIG.terrainWidth - 16);
+    const z = 24 + Math.random() * (CONFIG.terrainLength - 60);
+    if (z < 40 && Math.abs(x) < 12) continue;
+    const tree = new THREE.Group();
+    const scale = 0.7 + Math.random() * 0.8;
+    const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+    trunk.position.y = 0.7 * scale;
+    const crown = new THREE.Mesh(crownGeometry, crownMaterial);
+    crown.position.y = (1.4 + 2.1) * scale;
+    tree.add(trunk, crown);
+    tree.scale.setScalar(scale);
+    tree.position.set(x, terrainHeight(x, z), z);
+    scene.add(tree);
+  }
+
+  const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
+  const rockMaterial = new THREE.MeshStandardMaterial({ color: '#6b7683', roughness: 1, flatShading: true });
+  for (let i = 0; i < 36; i += 1) {
+    const x = (Math.random() - 0.5) * (CONFIG.terrainWidth - 16);
+    const z = 30 + Math.random() * (CONFIG.terrainLength - 70);
+    const rock = new THREE.Mesh(rockGeometry, rockMaterial);
+    const scale = 0.4 + Math.random() * 1.1;
+    rock.scale.set(scale, scale * 0.7, scale);
+    rock.position.set(x, terrainHeight(x, z) + scale * 0.3, z);
+    rock.rotation.set(Math.random(), Math.random(), Math.random());
+    scene.add(rock);
+  }
+
+  const gate = new THREE.Group();
+  const poleGeometry = new THREE.CylinderGeometry(0.18, 0.18, 5, 8);
+  const poleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.6 });
+  for (const side of [-1, 1]) {
+    const pole = new THREE.Mesh(poleGeometry, poleMaterial);
+    pole.position.set(side * 6, 2.5, 0);
+    gate.add(pole);
+  }
+  const banner = new THREE.Mesh(
+    new THREE.BoxGeometry(12.6, 1.1, 0.25),
+    new THREE.MeshStandardMaterial({ color: '#a9e2ff', emissive: '#a9e2ff', emissiveIntensity: 0.35 }),
+  );
+  banner.position.y = 5;
+  gate.add(banner);
+  gate.position.set(0, terrainHeight(0, CONFIG.finishZ), CONFIG.finishZ);
+  scene.add(gate);
+
+  const player = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.34, 0.75, 4, 8),
+    new THREE.MeshStandardMaterial({ color: '#ff7a59', roughness: 0.7 }),
+  );
+  body.position.y = 1.15;
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.26, 16, 12),
+    new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: 0.4 }),
+  );
+  head.position.y = 1.95;
+  const skiGeometry = new THREE.BoxGeometry(0.12, 0.05, 1.9);
+  const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
+  for (const side of [-1, 1]) {
+    const ski = new THREE.Mesh(skiGeometry, skiMaterial);
+    ski.position.set(side * 0.18, 0.06, 0.15);
+    player.add(ski);
+  }
+  player.add(body, head);
+  scene.add(player);
+
+  const state = {
+    x: 0,
+    z: CONFIG.startZ,
+    heading: 0,
+    speed: 0,
+    time: 0,
+    started: false,
+    finished: false,
+  };
+
+  const input = { throttle: false, brake: false, left: false, right: false };
+
+  const keyMap = {
+    KeyW: 'throttle',
+    ArrowUp: 'throttle',
+    KeyS: 'brake',
+    ArrowDown: 'brake',
+    KeyA: 'left',
+    ArrowLeft: 'left',
+    KeyD: 'right',
+    ArrowRight: 'right',
+  };
+
+  const setInput = (name, value, button) => {
+    input[name] = value;
+    button?.classList.toggle('is-active', value);
+  };
+
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'KeyR') reset();
+    const name = keyMap[event.code];
+    if (!name) return;
+    event.preventDefault();
+    setInput(name, true);
+  });
+
+  document.addEventListener('keyup', (event) => {
+    const name = keyMap[event.code];
+    if (name) setInput(name, false);
+  });
+
+  document.querySelectorAll('[data-input]').forEach((button) => {
+    const name = button.dataset.input;
+    button.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      setInput(name, true, button);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      button.addEventListener(type, () => setInput(name, false, button));
+    }
+  });
+
+  const reset = () => {
+    state.x = 0;
+    state.z = CONFIG.startZ;
+    state.heading = 0;
+    state.speed = 0;
+    state.time = 0;
+    state.started = false;
+    state.finished = false;
+    finishEl.hidden = true;
+    camera.position.set(0, terrainHeight(0, CONFIG.startZ) + 5, CONFIG.startZ - 9);
+  };
+
+  document.querySelector('[data-restart]')?.addEventListener('click', reset);
+
+  const forward = new THREE.Vector3();
+  const desiredCamera = new THREE.Vector3();
+  const clock = new THREE.Clock();
+
+  reset();
+  loadingEl.hidden = true;
+
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
+
+    if (!state.finished) {
+      const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+      const steerAuthority = Math.min(state.speed / 6, 1);
+
+      if (!state.started && (input.throttle || input.brake || state.speed > 0)) state.started = true;
+      if (state.started) state.time += dt;
+
+      state.speed += CONFIG.accelGravity * Math.cos(state.heading) * dt;
+      if (input.throttle) state.speed += CONFIG.accelThrottle * dt;
+      if (input.brake) state.speed -= CONFIG.decelBrake * dt;
+      state.speed = clamp(state.speed - CONFIG.friction * dt, 0, CONFIG.maxSpeed);
+
+      state.heading += steerInput * CONFIG.steerRate * steerAuthority * dt;
+      state.x += Math.sin(state.heading) * state.speed * dt;
+      state.z += Math.cos(state.heading) * state.speed * dt;
+      state.x = clamp(state.x, -CONFIG.terrainWidth / 2 + 4, CONFIG.terrainWidth / 2 - 4);
+      state.z = clamp(state.z, 0, CONFIG.terrainLength - 4);
+
+      if (state.z >= CONFIG.finishZ) {
+        state.finished = true;
+        finishTimeEl.textContent = formatTime(state.time);
+        finishEl.hidden = false;
+      }
+
+      player.position.set(state.x, terrainHeight(state.x, state.z), state.z);
+      player.rotation.y = state.heading;
+      player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);
+
+      forward.set(Math.sin(state.heading), 0, Math.cos(state.heading));
+      desiredCamera.set(
+        state.x - forward.x * 9,
+        player.position.y + 4.5,
+        state.z - forward.z * 9,
+      );
+      desiredCamera.y = Math.max(desiredCamera.y, terrainHeight(desiredCamera.x, desiredCamera.z) + 1.5);
+      camera.position.lerp(desiredCamera, 1 - Math.pow(0.001, dt));
+      camera.lookAt(
+        state.x + forward.x * 6,
+        player.position.y + 1.2,
+        state.z + forward.z * 6,
+      );
+
+      speedEl.textContent = String(Math.round(state.speed * 3.6));
+      timeEl.textContent = formatTime(state.time);
+    }
+
+    renderer.render(scene, camera);
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+};
+
+try {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  container.appendChild(renderer.domElement);
+  start(renderer);
+} catch (error) {
+  showError(error instanceof Error ? error.message : 'WebGL konnte nicht initialisiert werden.');
+}
