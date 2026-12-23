@@ -18,7 +18,13 @@ Die Physik steckt in `physics.js`: Die Schwerkraft wirkt entlang der lokalen Han
 - `S` / Pfeil nach unten: Bremsen
 - `A`, `D` / Pfeile links, rechts: Kurven fahren
 - `R`: Neustart
-- Auf Touch-Geräten werden On-Screen-Buttons angezeigt
+- `ESC`: Pausemenü öffnen/schließen (vollständige Pause von Physik, Timer und Bewegung)
+- `C`: Wechsel zwischen Third-Person (Standard) und First-Person-Kamera
+- Auf Touch-Geräten werden On-Screen-Buttons angezeigt, inklusive Menü- und Kamera-Button
+
+### Pausemenü
+
+Das Menü bietet „Weiterfahren“, „Strecke neu starten“ und „Zurück zum Hauptmenü“ (mit Sicherheitsabfrage). Während das Menü geöffnet ist, steht das Spiel vollständig still.
 
 ## Lokal testen
 
@@ -46,6 +52,8 @@ Anschließend [http://127.0.0.1:8000](http://127.0.0.1:8000) im Browser öffnen.
 - `ski.html`: Seite des 3D-Ski-Prototypen
 - `ski.css`: Styling des 3D-Ski-Prototypen (HUD, Overlays, Touch-Steuerung)
 - `ski.js`: Three.js-Szene und Spiellogik des Prototypen
+- `physics.js`: Physik des Skifahrers (Kräfte, Hang, Reibung)
+- `camera.js`: First-/Third-Person-Kamera mit sanftem Perspektivwechsel
 - `assets/`: Lokale Bildassets
 
 Three.js wird für die 3D-Spielewelten per CDN als ES-Modul geladen. Für Startseite und Prototypen wird kein Build-Schritt benötigt.

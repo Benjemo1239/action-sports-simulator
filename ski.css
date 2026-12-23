@@ -25,7 +25,18 @@
   pointer-events: none;
 }
 
-.ski-hud a {
+.ski-hud button {
+  pointer-events: auto;
+}
+
+.ski-hud__right {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.ski-hud__right .button {
   pointer-events: auto;
 }
 
@@ -181,6 +192,33 @@
   justify-content: center;
   gap: 12px;
   margin-top: 20px;
+}
+
+.ski-overlay__actions--column {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: min(320px, 80vw);
+}
+
+@media (max-width: 640px) {
+  .ski-hud {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .ski-hud__right {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .ski-hud__stats {
+    gap: 18px;
+    padding: 8px 14px;
+  }
+
+  .ski-hud__stats strong {
+    font-size: 1.1rem;
+  }
 }
 
 @media (pointer: coarse) {
