@@ -44,9 +44,10 @@ export const createRun = () => ({
   airborne: false,
   flip: 0,
   spin: 0,
+  onRamp: null,
 });
 
-export const stepRun = (state, input, dt, obstacles = [], gates = []) => {
+export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []) => {
   if (state.finished) return;
 
   if (state.stun > 0) state.stun = Math.max(0, state.stun - dt);
@@ -86,7 +87,9 @@ export const stepRun = (state, input, dt, obstacles = [], gates = []) => {
     }
   } else {
     const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-    const steerAuthority = stunned ? 0 : Math.min(Math.abs(state.speed) / 6, 1);
+    const steerAuthority = stunned
+      ? 0
+      : Math.min(Math.abs(state.speed) / 6, 1) / (1 + Math.abs(state.speed) * 0.025);
 
     const ds = 0.5;
     const dhDx =
@@ -137,6 +140,26 @@ export const stepRun = (state, input, dt, obstacles = [], gates = []) => {
     state.z += Math.cos(state.heading) * state.speed * dt;
     state.x = clamp(state.x, -TERRAIN.width / 2 + 4, TERRAIN.width / 2 - 4);
     state.z = clamp(state.z, 0, TERRAIN.length - 4);
+
+    const ramp = ramps.find(
+      (r) => Math.abs(state.x - r.x) <= r.width / 2 && state.z >= r.z && state.z <= r.z + r.length,
+    );
+    if (ramp) {
+      state.onRamp = ramp;
+      state.yOffset = ramp.height * ((state.z - ramp.z) / ramp.length);
+    } else if (state.onRamp) {
+      const leftRamp = state.onRamp;
+      state.onRamp = null;
+      if (state.z > leftRamp.z + leftRamp.length - 0.6 && state.speed > 4) {
+        state.airborne = true;
+        state.vy = state.speed * (leftRamp.height / leftRamp.length) * 1.4;
+        state.yOffset = leftRamp.height;
+      } else {
+        state.yOffset = 0;
+      }
+    } else {
+      state.yOffset = 0;
+    }
 
     if (input.jump && state.speed > 3 && !stunned) {
       state.airborne = true;

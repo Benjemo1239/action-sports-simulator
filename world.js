@@ -38,5 +38,12 @@ export const createWorld = () => {
     gates.push({ x: centerX(z) + (i % 2 === 0 ? -4 : 4), z, halfWidth: 3.5 });
   }
 
-  return { trees, rocks, gates };
+  const ramps = [
+    { z: 450, length: 12, width: 6, height: 1.8, offset: 0 },
+    { z: 800, length: 14, width: 6, height: 2.2, offset: 3 },
+    { z: 1150, length: 12, width: 6, height: 1.8, offset: -3 },
+    { z: 1400, length: 14, width: 6, height: 2.2, offset: 0 },
+  ].map((ramp) => ({ ...ramp, x: centerX(ramp.z + ramp.length / 2) + ramp.offset }));
+
+  return { trees, rocks, gates, ramps };
 };
