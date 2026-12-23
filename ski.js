@@ -210,7 +210,8 @@ const start = (renderer) => {
         state.z + forward.z * 6,
       );
 
-      speedEl.textContent = String(Math.round(state.speed * 3.6));
+      const kmh = Math.round(Math.abs(state.speed) * 3.6);
+      speedEl.textContent = state.speed < -0.3 ? `↩ ${kmh}` : String(kmh);
       timeEl.textContent = formatTime(state.time);
     }
 
