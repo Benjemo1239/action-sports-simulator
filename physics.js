@@ -71,8 +71,18 @@ export const stepRun = (state, input, dt, obstacles = [], gates = []) => {
       state.yOffset = 0;
       state.vy = 0;
       state.airborne = false;
-      state.flip = Math.round(state.flip / (Math.PI * 2)) * Math.PI * 2;
-      state.spin = Math.round(state.spin / (Math.PI * 2)) * Math.PI * 2;
+      const twoPi = Math.PI * 2;
+      const flipRest = Math.abs(state.flip - Math.round(state.flip / twoPi) * twoPi);
+      const spinRest = Math.abs(state.spin - Math.round(state.spin / twoPi) * twoPi);
+      if (flipRest > Math.PI / 4 || spinRest > Math.PI / 4) {
+        state.stun = 1;
+        state.speed *= 0.3;
+        state.flip = 0;
+        state.spin = 0;
+      } else {
+        state.flip = Math.round(state.flip / twoPi) * twoPi;
+        state.spin = Math.round(state.spin / twoPi) * twoPi;
+      }
     }
   } else {
     const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
