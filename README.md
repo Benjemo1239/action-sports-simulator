@@ -6,6 +6,18 @@ Browsergame mit zwei getrennten Sportbereichen: Ski und Mountainbike (MTB).
 
 Die erste Version enthält eine dunkle, responsive Startseite mit großen Landschaftsbildern, den Sportkarten für Ski und MTB sowie einer Concept-Übersicht.
 
+## 3D-Ski-Prototyp
+
+Der erste spielbare 3D-Prototyp liegt unter [ski.html](ski.html). Er rendert eine kurze Abfahrt mit Three.js (per CDN geladen, ohne Build-Schritt) und zeigt die Grundlagen: Hang, Geschwindigkeit, Kurven und Zeitmessung bis zum Ziel.
+
+### Steuerung
+
+- `W` / Pfeil nach oben: Gas geben
+- `S` / Pfeil nach unten: Bremsen
+- `A`, `D` / Pfeile links, rechts: Kurven fahren
+- `R`: Neustart
+- Auf Touch-Geräten werden On-Screen-Buttons angezeigt
+
 ## Lokal testen
 
 Voraussetzung ist Python 3. Im Projektordner den lokalen Server starten:
@@ -26,9 +38,12 @@ Anschließend [http://127.0.0.1:8000](http://127.0.0.1:8000) im Browser öffnen.
 
 ## Projektstruktur
 
-- `index.html`: Seitenstruktur
-- `styles.css`: Layout, Farben und responsive Gestaltung
-- `script.js`: Navigation, Dialoge und lokale Speicherung
+- `index.html`: Seitenstruktur der Startseite
+- `styles.css`: Layout, Farben und responsive Gestaltung der Startseite
+- `script.js`: Navigation, Dialoge und lokale Speicherung der Startseite
+- `ski.html`: Seite des 3D-Ski-Prototypen
+- `ski.css`: Styling des 3D-Ski-Prototypen (HUD, Overlays, Touch-Steuerung)
+- `ski.js`: Three.js-Szene und Spiellogik des Prototypen
 - `assets/`: Lokale Bildassets
 
-Three.js ist für die späteren 3D-Spielewelten vorgesehen. Für die Startseite wird kein Build-Schritt benötigt.
+Three.js wird für die 3D-Spielewelten per CDN als ES-Modul geladen. Für Startseite und Prototypen wird kein Build-Schritt benötigt.

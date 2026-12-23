@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b10">
+  <meta name="description" content="Action Sports Simulator: Erste spielbare 3D-Ski-Abfahrt mit Three.js.">
+  <title>Ski-Prototyp — Action Sports Simulator</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="ski.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="ski.js"></script>
+</head>
+<body class="ski-page">
+  <main id="main">
+    <div id="scene" class="scene" role="img" aria-label="3D-Ansicht der Ski-Abfahrt"></div>
+
+    <header class="ski-hud">
+      <a class="button button--ghost button--small" href="index.html">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H5m4-4-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Startseite
+      </a>
+      <div class="ski-hud__stats" aria-live="off">
+        <div>
+          <strong data-speed>0</strong>
+          <span>km/h</span>
+        </div>
+        <div>
+          <strong data-time>0:00.0</strong>
+          <span>Zeit</span>
+        </div>
+      </div>
+    </header>
+
+    <p class="ski-help">
+      <kbd>W</kbd> Gas <kbd>S</kbd> Bremse <kbd>A</kbd><kbd>D</kbd> Kurven <kbd>R</kbd> Neustart
+    </p>
+
+    <div class="touch-controls" aria-label="Touch-Steuerung">
+      <div class="touch-controls__group">
+        <button type="button" data-input="left" aria-label="Nach links kurven">←</button>
+        <button type="button" data-input="right" aria-label="Nach rechts kurven">→</button>
+      </div>
+      <div class="touch-controls__group">
+        <button type="button" data-input="brake" aria-label="Bremsen">Bremse</button>
+        <button type="button" data-input="throttle" aria-label="Gas geben">Gas</button>
+      </div>
+    </div>
+
+    <div class="ski-overlay" data-loading>
+      <p class="eyebrow">Ski-Prototyp</p>
+      <h1>Lädt die <span>Abfahrt …</span></h1>
+      <p>Three.js wird vom CDN geladen. Bitte kurz warten.</p>
+    </div>
+
+    <div class="ski-overlay" data-finish hidden>
+      <p class="eyebrow">Abfahrt geschafft</p>
+      <h1>Ziel <span>erreicht!</span></h1>
+      <p>Deine Zeit: <strong class="ski-overlay__time" data-finish-time></strong></p>
+      <div class="ski-overlay__actions">
+        <button class="button" type="button" data-restart>Nochmal fahren</button>
+        <a class="button button--ghost" href="index.html">Zur Startseite</a>
+      </div>
+    </div>
+
+    <div class="ski-overlay" data-error hidden>
+      <p class="eyebrow">Fehler</p>
+      <h1>3D-Ansicht <span>nicht verfügbar</span></h1>
+      <p data-error-message>Die 3D-Szene konnte nicht gestartet werden.</p>
+      <p>Bitte einen aktuellen Browser mit WebGL verwenden und die Internetverbindung prüfen (Three.js wird vom CDN geladen).</p>
+      <div class="ski-overlay__actions">
+        <a class="button button--ghost" href="index.html">Zur Startseite</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

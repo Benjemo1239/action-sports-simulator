@@ -613,6 +613,25 @@ button {
   color: var(--bg);
 }
 
+.sport-card__proto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--card-accent);
+}
+
+.sport-card__proto:hover {
+  text-decoration: underline;
+}
+
+.sport-card__proto svg {
+  width: 16px;
+  height: 16px;
+}
+
 .concept {
   border-block: 1px solid var(--line);
   background: var(--surface);
