@@ -22,6 +22,9 @@ const THRUST = 1.5;
 const BRAKE = 6;
 const STEER_RATE = 1.9;
 const STAND_STILL = 0.05;
+const JUMP_VELOCITY = 6;
+const FLIP_RATE = 6;
+const SPIN_RATE = 5;
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
@@ -36,6 +39,11 @@ export const createRun = () => ({
   stun: 0,
   nextGate: 0,
   gatesPassed: 0,
+  yOffset: 0,
+  vy: 0,
+  airborne: false,
+  flip: 0,
+  spin: 0,
 });
 
 export const stepRun = (state, input, dt, obstacles = [], gates = []) => {
@@ -44,63 +52,89 @@ export const stepRun = (state, input, dt, obstacles = [], gates = []) => {
   if (state.stun > 0) state.stun = Math.max(0, state.stun - dt);
   const stunned = state.stun > 0;
 
-  const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-  const steerAuthority = stunned ? 0 : Math.min(Math.abs(state.speed) / 6, 1);
-
-  if (!state.started && (input.throttle || input.brake || state.speed !== 0)) state.started = true;
+  if (!state.started && (input.throttle || input.brake || input.jump || state.speed !== 0)) state.started = true;
   if (state.started) state.time += dt;
 
-  const ds = 0.5;
-  const dhDx =
-    (terrainHeight(state.x + ds, state.z) - terrainHeight(state.x - ds, state.z)) / (2 * ds);
-  const dhDz =
-    (terrainHeight(state.x, state.z + ds) - terrainHeight(state.x, state.z - ds)) / (2 * ds);
-  const grade = dhDx * Math.sin(state.heading) + dhDz * Math.cos(state.heading);
-  const cosSlope = 1 / Math.sqrt(1 + grade * grade);
-  const sinSlope = grade * cosSlope;
-
-  const gravity = -GRAVITY * sinSlope;
-  const drag = -DRAG * state.speed * Math.abs(state.speed);
-  const thrust = input.throttle && !stunned ? THRUST : 0;
-  const normalForce = GRAVITY * cosSlope;
-
-  let acceleration;
-  if (Math.abs(state.speed) > STAND_STILL) {
-    const direction = Math.sign(state.speed);
-    const friction = -FRICTION_KINETIC * normalForce * direction;
-    const brake = input.brake && !stunned ? -BRAKE * direction : 0;
-    acceleration = gravity + drag + thrust + friction + brake;
-    if (stunned) acceleration -= direction * 6;
-  } else {
-    let resting = gravity + thrust;
-    if (input.brake) {
-      resting -= Math.sign(resting) * Math.min(BRAKE, Math.abs(resting));
+  if (state.airborne) {
+    state.vy -= GRAVITY * dt;
+    state.yOffset += state.vy * dt;
+    if (input.throttle) state.flip += FLIP_RATE * dt;
+    if (input.brake) state.flip -= FLIP_RATE * dt;
+    if (input.left) state.spin += SPIN_RATE * dt;
+    if (input.right) state.spin -= SPIN_RATE * dt;
+    state.speed = Math.max(0, state.speed - DRAG * state.speed * state.speed * dt);
+    state.x += Math.sin(state.heading) * state.speed * dt;
+    state.z += Math.cos(state.heading) * state.speed * dt;
+    state.x = clamp(state.x, -TERRAIN.width / 2 + 4, TERRAIN.width / 2 - 4);
+    state.z = clamp(state.z, 0, TERRAIN.length - 4);
+    if (state.yOffset <= 0) {
+      state.yOffset = 0;
+      state.vy = 0;
+      state.airborne = false;
+      state.flip = Math.round(state.flip / (Math.PI * 2)) * Math.PI * 2;
+      state.spin = Math.round(state.spin / (Math.PI * 2)) * Math.PI * 2;
     }
-    if (Math.abs(resting) <= FRICTION_STATIC * normalForce) {
-      state.speed = 0;
-      acceleration = 0;
+  } else {
+    const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    const steerAuthority = stunned ? 0 : Math.min(Math.abs(state.speed) / 6, 1);
+
+    const ds = 0.5;
+    const dhDx =
+      (terrainHeight(state.x + ds, state.z) - terrainHeight(state.x - ds, state.z)) / (2 * ds);
+    const dhDz =
+      (terrainHeight(state.x, state.z + ds) - terrainHeight(state.x, state.z - ds)) / (2 * ds);
+    const grade = dhDx * Math.sin(state.heading) + dhDz * Math.cos(state.heading);
+    const cosSlope = 1 / Math.sqrt(1 + grade * grade);
+    const sinSlope = grade * cosSlope;
+
+    const gravity = -GRAVITY * sinSlope;
+    const drag = -DRAG * state.speed * Math.abs(state.speed);
+    const thrust = input.throttle && !stunned ? THRUST : 0;
+    const normalForce = GRAVITY * cosSlope;
+
+    let acceleration;
+    if (Math.abs(state.speed) > STAND_STILL) {
+      const direction = Math.sign(state.speed);
+      const friction = -FRICTION_KINETIC * normalForce * direction;
+      const brake = input.brake && !stunned ? -BRAKE * direction : 0;
+      acceleration = gravity + drag + thrust + friction + brake;
+      if (stunned) acceleration -= direction * 6;
     } else {
-      const direction = Math.sign(resting);
-      acceleration = resting - direction * FRICTION_KINETIC * normalForce;
-      if (Math.sign(acceleration) !== direction) {
+      let resting = gravity + thrust;
+      if (input.brake) {
+        resting -= Math.sign(resting) * Math.min(BRAKE, Math.abs(resting));
+      }
+      if (Math.abs(resting) <= FRICTION_STATIC * normalForce) {
         state.speed = 0;
         acceleration = 0;
+      } else {
+        const direction = Math.sign(resting);
+        acceleration = resting - direction * FRICTION_KINETIC * normalForce;
+        if (Math.sign(acceleration) !== direction) {
+          state.speed = 0;
+          acceleration = 0;
+        }
       }
+    }
+
+    let nextSpeed = state.speed + acceleration * dt;
+    if (Math.sign(nextSpeed) !== Math.sign(state.speed) && state.speed !== 0) nextSpeed = 0;
+    state.speed = nextSpeed;
+
+    const rollDirection = state.speed < 0 ? -1 : 1;
+    state.heading += steerInput * STEER_RATE * steerAuthority * rollDirection * dt;
+    state.x += Math.sin(state.heading) * state.speed * dt;
+    state.z += Math.cos(state.heading) * state.speed * dt;
+    state.x = clamp(state.x, -TERRAIN.width / 2 + 4, TERRAIN.width / 2 - 4);
+    state.z = clamp(state.z, 0, TERRAIN.length - 4);
+
+    if (input.jump && state.speed > 3 && !stunned) {
+      state.airborne = true;
+      state.vy = JUMP_VELOCITY;
     }
   }
 
-  let nextSpeed = state.speed + acceleration * dt;
-  if (Math.sign(nextSpeed) !== Math.sign(state.speed) && state.speed !== 0) nextSpeed = 0;
-  state.speed = nextSpeed;
-
-  const rollDirection = state.speed < 0 ? -1 : 1;
-  state.heading += steerInput * STEER_RATE * steerAuthority * rollDirection * dt;
-  state.x += Math.sin(state.heading) * state.speed * dt;
-  state.z += Math.cos(state.heading) * state.speed * dt;
-  state.x = clamp(state.x, -TERRAIN.width / 2 + 4, TERRAIN.width / 2 - 4);
-  state.z = clamp(state.z, 0, TERRAIN.length - 4);
-
-  if (!stunned && state.speed > 2) {
+  if (!state.airborne && !stunned && state.speed > 2) {
     for (const obstacle of obstacles) {
       const dx = state.x - obstacle.x;
       const dz = state.z - obstacle.z;

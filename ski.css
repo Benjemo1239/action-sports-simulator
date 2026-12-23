@@ -148,6 +148,30 @@
   color: var(--ski);
 }
 
+.touch-jump {
+  position: fixed;
+  bottom: 104px;
+  left: 50%;
+  z-index: 10;
+  display: none;
+  width: 72px;
+  height: 72px;
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgba(13, 17, 24, 0.65);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  font-size: 1.6rem;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-jump.is-active {
+  border-color: var(--ski);
+  color: var(--ski);
+}
+
 .ski-overlay {
   position: fixed;
   inset: 0;
@@ -229,6 +253,10 @@
 @media (pointer: coarse) {
   .touch-controls {
     display: flex;
+  }
+
+  .touch-jump {
+    display: block;
   }
 
   .ski-help {

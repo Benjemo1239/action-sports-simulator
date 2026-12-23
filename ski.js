@@ -203,6 +203,7 @@ const start = (renderer) => {
     ArrowLeft: 'left',
     KeyD: 'right',
     ArrowRight: 'right',
+    Space: 'jump',
   };
 
   const clearInput = () => {
@@ -259,6 +260,7 @@ const start = (renderer) => {
     const name = keyMap[event.code];
     if (!name) return;
     event.preventDefault();
+    if (event.repeat) return;
     input[name] = true;
   });
 
@@ -329,11 +331,16 @@ const start = (renderer) => {
       stunVisual += ((state.stun > 0 ? 1 : 0) - stunVisual) * 0.15;
       player.position.set(
         state.x - Math.sin(state.heading) * 1.2 * stunVisual,
-        terrainHeight(state.x, state.z),
+        terrainHeight(state.x, state.z) + state.yOffset,
         state.z - Math.cos(state.heading) * 1.2 * stunVisual,
       );
-      player.rotation.y = state.heading;
-      player.rotation.x = -1.35 * stunVisual;
+      if (state.airborne) {
+        player.rotation.x = state.flip;
+        player.rotation.y = state.heading + state.spin;
+      } else {
+        player.rotation.x = -1.35 * stunVisual;
+        player.rotation.y = state.heading;
+      }
       head.visible = cameraBlend < 0.5;
       body.visible = cameraBlend < 0.5;
       const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
@@ -343,7 +350,7 @@ const start = (renderer) => {
       cameraRig.update(state, dt, cameraBlend);
 
       gatesEl.textContent = `${state.gatesPassed}/${world.gates.length}`;
-      const kmh = Math.round(Math.abs(state.speed) * 3.6);
+      const kmh = Math.round(Math.abs(state.speed) * 3.6 * 0.75);
       speedEl.textContent = state.speed < -0.3 ? `↩ ${kmh}` : String(kmh);
       timeEl.textContent = formatTime(state.time);
     }
