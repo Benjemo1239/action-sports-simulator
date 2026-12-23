@@ -51,9 +51,29 @@ const showError = (message) => {
 };
 
 const start = (renderer) => {
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#0e1622');
   scene.fog = new THREE.Fog('#0e1622', 70, 340);
+
+  const skyGeometry = new THREE.SphereGeometry(420, 16, 12);
+  const skyColors = [];
+  const skyPositions = skyGeometry.attributes.position;
+  const skyTop = new THREE.Color('#2a4a7a');
+  const skyBottom = new THREE.Color('#0e1622');
+  for (let i = 0; i < skyPositions.count; i += 1) {
+    const t = Math.max(0, skyPositions.getY(i) / 420);
+    const color = skyBottom.clone().lerp(skyTop, t);
+    skyColors.push(color.r, color.g, color.b);
+  }
+  skyGeometry.setAttribute('color', new THREE.Float32BufferAttribute(skyColors, 3));
+  const sky = new THREE.Mesh(
+    skyGeometry,
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }),
+  );
+  scene.add(sky);
 
   const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
   const cameraRig = createCameraRig(camera);
@@ -61,7 +81,15 @@ const start = (renderer) => {
   scene.add(new THREE.HemisphereLight('#bcd7ff', '#2a3542', 1.1));
   const sun = new THREE.DirectionalLight('#ffe8c4', 1.6);
   sun.position.set(-80, 120, -60);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -40;
+  sun.shadow.camera.right = 40;
+  sun.shadow.camera.top = 40;
+  sun.shadow.camera.bottom = -40;
+  sun.shadow.camera.far = 250;
   scene.add(sun);
+  scene.add(sun.target);
 
   const terrainGeometry = new THREE.PlaneGeometry(TERRAIN.width, TERRAIN.length, 80, 420);
   terrainGeometry.rotateX(-Math.PI / 2);
@@ -75,6 +103,7 @@ const start = (renderer) => {
     terrainGeometry,
     new THREE.MeshStandardMaterial({ color: '#dfe9f2', roughness: 0.95, flatShading: true }),
   );
+  terrain.receiveShadow = true;
   scene.add(terrain);
 
   const world = createWorld();
@@ -88,8 +117,10 @@ const start = (renderer) => {
     const tree = new THREE.Group();
     const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
     trunk.position.y = 0.7 * scale;
+    trunk.castShadow = true;
     const crown = new THREE.Mesh(crownGeometry, crownMaterial);
     crown.position.y = (1.4 + 2.1) * scale;
+    crown.castShadow = true;
     tree.add(trunk, crown);
     tree.scale.setScalar(scale);
     tree.position.set(x, terrainHeight(x, z), z);
@@ -104,6 +135,7 @@ const start = (renderer) => {
     rock.scale.set(scale, scale * 0.7, scale);
     rock.position.set(x, terrainHeight(x, z) + scale * 0.3, z);
     rock.rotation.set(Math.random(), Math.random(), Math.random());
+    rock.castShadow = true;
     scene.add(rock);
     obstacles.push({ x, z, radius: scale * 0.9 });
   }
@@ -142,6 +174,20 @@ const start = (renderer) => {
     markers.setMatrixAt(index, markerDummy.matrix);
   });
   scene.add(markers);
+
+  const rampMaterial = new THREE.MeshStandardMaterial({ color: '#3a7bd5', roughness: 0.7 });
+  for (const ramp of world.ramps) {
+    const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(ramp.width, 0.3, ramp.length * 1.05), rampMaterial);
+    rampMesh.position.set(
+      ramp.x,
+      terrainHeight(ramp.x, ramp.z + ramp.length / 2) + ramp.height / 2,
+      ramp.z + ramp.length / 2,
+    );
+    rampMesh.rotation.x = -Math.atan(ramp.height / ramp.length);
+    rampMesh.castShadow = true;
+    rampMesh.receiveShadow = true;
+    scene.add(rampMesh);
+  }
 
   const gate = new THREE.Group();
   const poleGeometry = new THREE.CylinderGeometry(0.18, 0.18, 5, 8);
@@ -185,6 +231,9 @@ const start = (renderer) => {
   }
   player.add(body, head);
   player.rotation.order = 'YXZ';
+  player.traverse((child) => {
+    if (child.isMesh) child.castShadow = true;
+  });
   scene.add(player);
 
   const state = createRun();
@@ -316,7 +365,7 @@ const start = (renderer) => {
       if (cameraBlend < cameraTarget) cameraBlend = Math.min(cameraBlend + blendStep, cameraTarget);
       else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
 
-      stepRun(state, input, dt, obstacles, world.gates);
+      stepRun(state, input, dt, obstacles, world.gates, world.ramps);
 
       if (state.finished) {
         finishTimeEl.textContent = formatTime(state.time);
@@ -334,6 +383,8 @@ const start = (renderer) => {
         terrainHeight(state.x, state.z) + state.yOffset,
         state.z - Math.cos(state.heading) * 1.2 * stunVisual,
       );
+      sun.position.set(state.x - 60, player.position.y + 90, state.z - 40);
+      sun.target.position.set(state.x, player.position.y, state.z);
       if (state.airborne) {
         player.rotation.x = state.flip;
         player.rotation.y = state.heading + state.spin;
