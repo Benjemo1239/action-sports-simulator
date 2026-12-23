@@ -1,0 +1,508 @@
+import * as THREE from 'three';
+import { TERRAIN, terrainHeight, createRun, stepRun } from './physics.js';
+import { createCameraRig } from './camera.js';
+import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
+import { createAudio } from './audio.js';
+
+const formatTime = (seconds) => {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds - minutes * 60;
+  return `${minutes}:${rest.toFixed(1).padStart(4, '0')}`;
+};
+
+const container = document.querySelector('#scene');
+const loadingEl = document.querySelector('[data-loading]');
+const finishEl = document.querySelector('[data-finish]');
+const finishTimeEl = document.querySelector('[data-finish-time]');
+const errorEl = document.querySelector('[data-error]');
+const errorMessageEl = document.querySelector('[data-error-message]');
+const pauseMenuEl = document.querySelector('[data-pause-menu]');
+const confirmHomeEl = document.querySelector('[data-confirm-home]');
+const speedEl = document.querySelector('[data-speed]');
+const timeEl = document.querySelector('[data-time]');
+const cameraLabelEl = document.querySelector('[data-camera-label]');
+const gatesEl = document.querySelector('[data-gates]');
+const bestTimeEl = document.querySelector('[data-best-time]');
+const newBestEl = document.querySelector('[data-new-best]');
+const trickEl = document.querySelector('[data-trick]');
+const muteEl = document.querySelector('[data-mute]');
+const muteLabelEl = document.querySelector('[data-mute-label]');
+
+const audio = createAudio();
+document.addEventListener('keydown', () => audio.start(), { once: true });
+document.addEventListener('pointerdown', () => audio.start(), { once: true });
+muteEl?.addEventListener('click', () => {
+  audio.start();
+  const muted = audio.toggleMuted();
+  if (muteLabelEl) muteLabelEl.textContent = muted ? 'Stumm' : 'Sound';
+});
+
+const bestTimeKey = 'ass-snowboard-best-time';
+
+const getBestTime = () => {
+  try {
+    const value = window.localStorage.getItem(bestTimeKey);
+    return value === null ? null : Number.parseFloat(value);
+  } catch {
+    return null;
+  }
+};
+
+const saveBestTime = (time) => {
+  try {
+    window.localStorage.setItem(bestTimeKey, String(time));
+  } catch {
+    return;
+  }
+};
+
+const showError = (message) => {
+  loadingEl.hidden = true;
+  finishEl.hidden = true;
+  errorMessageEl.textContent = message;
+  errorEl.hidden = false;
+};
+
+const start = (renderer) => {
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#0e1622');
+  scene.fog = new THREE.Fog('#0e1622', 70, 340);
+
+  const skyGeometry = new THREE.SphereGeometry(420, 16, 12);
+  const skyColors = [];
+  const skyPositions = skyGeometry.attributes.position;
+  const skyTop = new THREE.Color('#2a4a7a');
+  const skyBottom = new THREE.Color('#0e1622');
+  for (let i = 0; i < skyPositions.count; i += 1) {
+    const t = Math.max(0, skyPositions.getY(i) / 420);
+    const color = skyBottom.clone().lerp(skyTop, t);
+    skyColors.push(color.r, color.g, color.b);
+  }
+  skyGeometry.setAttribute('color', new THREE.Float32BufferAttribute(skyColors, 3));
+  const sky = new THREE.Mesh(
+    skyGeometry,
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }),
+  );
+  scene.add(sky);
+
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
+  const cameraRig = createCameraRig(camera);
+
+  scene.add(new THREE.HemisphereLight('#bcd7ff', '#2a3542', 1.1));
+  const sun = new THREE.DirectionalLight('#ffe8c4', 1.6);
+  sun.position.set(-80, 120, -60);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -40;
+  sun.shadow.camera.right = 40;
+  sun.shadow.camera.top = 40;
+  sun.shadow.camera.bottom = -40;
+  sun.shadow.camera.far = 250;
+  scene.add(sun);
+  scene.add(sun.target);
+
+  const terrainGeometry = new THREE.PlaneGeometry(TERRAIN.width, TERRAIN.length, 80, 420);
+  terrainGeometry.rotateX(-Math.PI / 2);
+  terrainGeometry.translate(0, 0, TERRAIN.length / 2);
+  const terrainPositions = terrainGeometry.attributes.position;
+  for (let i = 0; i < terrainPositions.count; i += 1) {
+    terrainPositions.setY(i, terrainHeight(terrainPositions.getX(i), terrainPositions.getZ(i)));
+  }
+  terrainGeometry.computeVertexNormals();
+  const terrain = new THREE.Mesh(
+    terrainGeometry,
+    new THREE.MeshStandardMaterial({ color: '#dfe9f2', roughness: 0.95, flatShading: true }),
+  );
+  terrain.receiveShadow = true;
+  scene.add(terrain);
+
+  const world = createWorld();
+  const obstacles = [];
+
+  const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.32, 1.4, 6);
+  const crownGeometry = new THREE.ConeGeometry(1.5, 4.2, 7);
+  const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#3a2f28', roughness: 1 });
+  const crownMaterial = new THREE.MeshStandardMaterial({ color: '#1d3a34', roughness: 1, flatShading: true });
+  for (const { x, z, scale } of world.trees) {
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+    trunk.position.y = 0.7 * scale;
+    trunk.castShadow = true;
+    const crown = new THREE.Mesh(crownGeometry, crownMaterial);
+    crown.position.y = (1.4 + 2.1) * scale;
+    crown.castShadow = true;
+    tree.add(trunk, crown);
+    tree.scale.setScalar(scale);
+    tree.position.set(x, terrainHeight(x, z), z);
+    scene.add(tree);
+    obstacles.push({ x, z, radius: 0.6 * scale });
+  }
+
+  const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
+  const rockMaterial = new THREE.MeshStandardMaterial({ color: '#6b7683', roughness: 1, flatShading: true });
+  for (const { x, z, scale } of world.rocks) {
+    const rock = new THREE.Mesh(rockGeometry, rockMaterial);
+    rock.scale.set(scale, scale * 0.7, scale);
+    rock.position.set(x, terrainHeight(x, z) + scale * 0.3, z);
+    rock.rotation.set(Math.random(), Math.random(), Math.random());
+    rock.castShadow = true;
+    scene.add(rock);
+    obstacles.push({ x, z, radius: scale * 0.9 });
+  }
+
+  const gatePostGeometry = new THREE.CylinderGeometry(0.1, 0.1, 3, 8);
+  const gatePostMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.6 });
+  const gateBarMaterial = new THREE.MeshStandardMaterial({ color: '#d2f56a', emissive: '#d2f56a', emissiveIntensity: 0.3 });
+  for (const gate of world.gates) {
+    const group = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const post = new THREE.Mesh(gatePostGeometry, gatePostMaterial);
+      post.position.set(side * gate.halfWidth, 1.5, 0);
+      group.add(post);
+      obstacles.push({ x: gate.x + side * gate.halfWidth, z: gate.z, radius: 0.25 });
+    }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(gate.halfWidth * 2 + 0.4, 0.25, 0.15), gateBarMaterial);
+    bar.position.y = 3;
+    group.add(bar);
+    group.position.set(gate.x, terrainHeight(gate.x, gate.z), gate.z);
+    scene.add(group);
+  }
+
+  const markerPositions = [];
+  for (const side of [-1, 1]) {
+    for (let z = 20; z < TERRAIN.length - 20; z += 12) {
+      markerPositions.push({ x: centerX(z) + side * PISTE_HALF_WIDTH, z });
+    }
+  }
+  const markerGeometry = new THREE.CylinderGeometry(0.07, 0.07, 1.4, 5);
+  const markerMaterial = new THREE.MeshStandardMaterial({ color: '#ff7a59' });
+  const markers = new THREE.InstancedMesh(markerGeometry, markerMaterial, markerPositions.length);
+  const markerDummy = new THREE.Object3D();
+  markerPositions.forEach((position, index) => {
+    markerDummy.position.set(position.x, terrainHeight(position.x, position.z) + 0.7, position.z);
+    markerDummy.updateMatrix();
+    markers.setMatrixAt(index, markerDummy.matrix);
+  });
+  scene.add(markers);
+
+  const rampMaterial = new THREE.MeshStandardMaterial({ color: '#3a7bd5', roughness: 0.7 });
+  for (const ramp of world.ramps) {
+    const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(ramp.width, 0.3, ramp.length * 1.05), rampMaterial);
+    rampMesh.position.set(
+      ramp.x,
+      terrainHeight(ramp.x, ramp.z + ramp.length / 2) + ramp.height / 2,
+      ramp.z + ramp.length / 2,
+    );
+    rampMesh.rotation.x = -Math.atan(ramp.height / ramp.length);
+    rampMesh.castShadow = true;
+    rampMesh.receiveShadow = true;
+    scene.add(rampMesh);
+  }
+
+  const railMaterial = new THREE.MeshStandardMaterial({ color: '#9aa7b4', roughness: 0.3, metalness: 0.8 });
+  for (const rail of world.rails) {
+    const railMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, rail.length), railMaterial);
+    railMesh.position.set(
+      rail.x,
+      terrainHeight(rail.x, rail.z + rail.length / 2) + rail.height,
+      rail.z + rail.length / 2,
+    );
+    railMesh.castShadow = true;
+    scene.add(railMesh);
+    for (const t of [0.1, 0.9]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, rail.height, 6), railMaterial);
+      post.position.set(
+        rail.x,
+        terrainHeight(rail.x, rail.z + rail.length * t) + rail.height / 2,
+        rail.z + rail.length * t,
+      );
+      scene.add(post);
+    }
+  }
+
+  const gate = new THREE.Group();
+  const poleGeometry = new THREE.CylinderGeometry(0.18, 0.18, 5, 8);
+  const poleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.6 });
+  for (const side of [-1, 1]) {
+    const pole = new THREE.Mesh(poleGeometry, poleMaterial);
+    pole.position.set(side * 6, 2.5, 0);
+    gate.add(pole);
+  }
+  const banner = new THREE.Mesh(
+    new THREE.BoxGeometry(12.6, 1.1, 0.25),
+    new THREE.MeshStandardMaterial({ color: '#d2f56a', emissive: '#d2f56a', emissiveIntensity: 0.35 }),
+  );
+  banner.position.y = 5;
+  gate.add(banner);
+  gate.position.set(centerX(TERRAIN.finishZ), terrainHeight(centerX(TERRAIN.finishZ), TERRAIN.finishZ), TERRAIN.finishZ);
+  scene.add(gate);
+
+  const player = new THREE.Group();
+  const rider = new THREE.Group();
+
+  const boardMaterial = new THREE.MeshStandardMaterial({ color: '#8e6bff', roughness: 0.5 });
+  const board = new THREE.Group();
+  const boardMain = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 1.4), boardMaterial);
+  boardMain.position.z = 0.1;
+  board.add(boardMain);
+  for (const end of [-1, 1]) {
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.4), boardMaterial);
+    tip.position.set(0, 0.09, 0.1 + end * 0.85);
+    tip.rotation.x = -end * 0.4;
+    board.add(tip);
+  }
+  board.position.y = 0.06;
+  player.add(board);
+
+  const pantsMaterial = new THREE.MeshStandardMaterial({ color: '#1a2433', roughness: 0.8 });
+  const jacketMaterial = new THREE.MeshStandardMaterial({ color: '#2bd9c7', roughness: 0.7 });
+  const helmetMaterial = new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: 0.35 });
+  const skinMaterial = new THREE.MeshStandardMaterial({ color: '#e8b48c', roughness: 0.6 });
+  const goggleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.2, metalness: 0.4 });
+
+  for (const zSide of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.5, 4, 8), pantsMaterial);
+    leg.position.set(0, 0.45, zSide * 0.22);
+    leg.rotation.x = zSide * 0.15;
+    rider.add(leg);
+  }
+
+  const jacket = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.5, 4, 8), jacketMaterial);
+  jacket.position.set(0, 1.1, 0);
+  jacket.rotation.x = 0.15;
+  rider.add(jacket);
+
+  for (const zSide of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.4, 4, 8), jacketMaterial);
+    arm.position.set(0.3, 1.2, zSide * 0.22);
+    arm.rotation.x = zSide * 0.5;
+    arm.rotation.z = -0.4;
+    rider.add(arm);
+  }
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), skinMaterial);
+  head.position.set(0, 1.62, 0.05);
+  rider.add(head);
+
+  const helmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    helmetMaterial,
+  );
+  helmet.position.set(0, 1.65, 0.03);
+  rider.add(helmet);
+
+  const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.08), goggleMaterial);
+  goggles.position.set(0, 1.63, 0.22);
+  rider.add(goggles);
+
+  rider.rotation.y = 0.35;
+  player.add(rider);
+  player.rotation.order = 'YXZ';
+  player.traverse((child) => {
+    if (child.isMesh) child.castShadow = true;
+  });
+  scene.add(player);
+
+  const state = createRun();
+  const input = { throttle: false, brake: false, left: false, right: false };
+  let paused = false;
+  let cameraBlend = 0;
+  let cameraTarget = 0;
+  let stunVisual = 0;
+  let lastShownTrick = null;
+  let trickTimer;
+
+  const keyMap = {
+    KeyW: 'throttle',
+    ArrowUp: 'throttle',
+    KeyS: 'brake',
+    ArrowDown: 'brake',
+    KeyA: 'left',
+    ArrowLeft: 'left',
+    KeyD: 'right',
+    ArrowRight: 'right',
+    Space: 'jump',
+  };
+
+  const clearInput = () => {
+    input.throttle = false;
+    input.brake = false;
+    input.left = false;
+    input.right = false;
+    document.querySelectorAll('[data-input].is-active').forEach((button) => button.classList.remove('is-active'));
+  };
+
+  const setPaused = (value) => {
+    if (state.finished) return;
+    paused = value;
+    pauseMenuEl.hidden = !paused;
+    if (paused) clearInput();
+  };
+
+  const toggleCamera = () => {
+    cameraTarget = cameraTarget === 0 ? 1 : 0;
+    cameraLabelEl.textContent = cameraTarget === 1 ? '1. Person' : '3. Person';
+  };
+
+  const reset = () => {
+    Object.assign(state, createRun());
+    finishEl.hidden = true;
+    pauseMenuEl.hidden = true;
+    confirmHomeEl.hidden = true;
+    paused = false;
+    stunVisual = 0;
+    lastShownTrick = null;
+    trickEl.classList.remove('is-visible');
+    clearInput();
+    cameraRig.reset(state, cameraBlend);
+  };
+
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Escape') {
+      event.preventDefault();
+      if (!confirmHomeEl.hidden) {
+        confirmHomeEl.hidden = true;
+        pauseMenuEl.hidden = false;
+      } else if (!state.finished) {
+        setPaused(!paused);
+      }
+      return;
+    }
+    if (event.code === 'KeyC') {
+      toggleCamera();
+      return;
+    }
+    if (event.code === 'KeyR') {
+      reset();
+      return;
+    }
+    if (paused) return;
+    const name = keyMap[event.code];
+    if (!name) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    input[name] = true;
+  });
+
+  document.addEventListener('keyup', (event) => {
+    const name = keyMap[event.code];
+    if (name) input[name] = false;
+  });
+
+  document.querySelector('[data-pause]')?.addEventListener('click', () => setPaused(!paused));
+  document.querySelector('[data-camera]')?.addEventListener('click', toggleCamera);
+  document.querySelector('[data-resume]')?.addEventListener('click', () => setPaused(false));
+  document.querySelector('[data-restart-menu]')?.addEventListener('click', reset);
+  document.querySelector('[data-restart]')?.addEventListener('click', reset);
+  document.querySelector('[data-home]')?.addEventListener('click', () => {
+    pauseMenuEl.hidden = true;
+    confirmHomeEl.hidden = false;
+  });
+  document.querySelector('[data-confirm-no]')?.addEventListener('click', () => {
+    confirmHomeEl.hidden = true;
+    pauseMenuEl.hidden = false;
+  });
+  document.querySelector('[data-confirm-yes]')?.addEventListener('click', () => {
+    window.location.href = 'index.html';
+  });
+
+  document.querySelectorAll('[data-input]').forEach((button) => {
+    const name = button.dataset.input;
+    button.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (paused) return;
+      button.setPointerCapture(event.pointerId);
+      input[name] = true;
+      button.classList.add('is-active');
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      button.addEventListener(type, () => {
+        input[name] = false;
+        button.classList.remove('is-active');
+      });
+    }
+  });
+
+  const clock = new THREE.Clock();
+
+  reset();
+  loadingEl.hidden = true;
+
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
+
+    if (!state.finished && !paused) {
+      const blendStep = dt / 0.6;
+      if (cameraBlend < cameraTarget) cameraBlend = Math.min(cameraBlend + blendStep, cameraTarget);
+      else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
+
+      stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails);
+
+      if (state.finished) {
+        finishTimeEl.textContent = formatTime(state.time);
+        const best = getBestTime();
+        const isNewBest = best === null || state.time < best;
+        if (isNewBest) saveBestTime(state.time);
+        bestTimeEl.textContent = formatTime(isNewBest ? state.time : best);
+        newBestEl.hidden = !isNewBest;
+        finishEl.hidden = false;
+      }
+
+      stunVisual += ((state.stun > 0 ? 1 : 0) - stunVisual) * 0.15;
+      player.position.set(
+        state.x - Math.sin(state.heading) * 1.2 * stunVisual,
+        terrainHeight(state.x, state.z) + state.yOffset,
+        state.z - Math.cos(state.heading) * 1.2 * stunVisual,
+      );
+      sun.position.set(state.x - 60, player.position.y + 90, state.z - 40);
+      sun.target.position.set(state.x, player.position.y, state.z);
+      if (state.airborne) {
+        player.rotation.x = state.flip;
+        player.rotation.y = state.heading + state.spin;
+      } else {
+        player.rotation.x = -1.35 * stunVisual;
+        player.rotation.y = state.heading;
+      }
+      rider.visible = cameraBlend < 0.5;
+      const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+      const steerAuthority = Math.min(Math.abs(state.speed) / 6, 1);
+      player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);
+
+      cameraRig.update(state, dt, cameraBlend);
+
+      gatesEl.textContent = `${state.gatesPassed}/${world.gates.length}`;
+      audio.update(state.speed, steerInput, !state.airborne && !state.grinding && state.stun <= 0);
+      if (state.lastTrick && state.lastTrick !== lastShownTrick) {
+        lastShownTrick = state.lastTrick;
+        trickEl.textContent = state.lastTrick;
+        trickEl.classList.add('is-visible');
+        window.clearTimeout(trickTimer);
+        trickTimer = window.setTimeout(() => trickEl.classList.remove('is-visible'), 2200);
+      }
+      const kmh = Math.round(Math.abs(state.speed) * 3.6 * 0.75);
+      speedEl.textContent = state.speed < -0.3 ? `↩ ${kmh}` : String(kmh);
+      timeEl.textContent = formatTime(state.time);
+    }
+
+    renderer.render(scene, camera);
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+};
+
+try {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  container.appendChild(renderer.domElement);
+  start(renderer);
+} catch (error) {
+  showError(error instanceof Error ? error.message : 'WebGL konnte nicht initialisiert werden.');
+}

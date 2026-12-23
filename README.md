@@ -27,6 +27,10 @@ Die Physik steckt in `physics.js`: Die Schwerkraft wirkt entlang der lokalen Han
 
 Das Menü bietet „Weiterfahren“, „Strecke neu starten“ und „Zurück zum Hauptmenü“ (mit Sicherheitsabfrage). Während das Menü geöffnet ist, steht das Spiel vollständig still.
 
+## Snowboard-Prototyp
+
+Der Snowboard-Prototyp liegt unter [snowboard.html](snowboard.html). Er nutzt dieselbe Welt, Physik, Kamera und denselben Sound wie das Ski-Spiel, hat aber ein eigenes Snowboard-Modell mit Sideways-Haltung und eine eigene, lokal gespeicherte Bestzeit. Steuerung wie beim Ski-Prototyp: `W`/`S` Gas/Bremse, `A`/`D` Kurven, `Leertaste` Springen (in der Luft Flips/Spins), `C` Kamera, `ESC` Pause.
+
 ## Lokal testen
 
 Voraussetzung ist Python 3. Im Projektordner den lokalen Server starten:
