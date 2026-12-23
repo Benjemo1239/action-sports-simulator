@@ -18,6 +18,7 @@ Die Physik steckt in `physics.js`: Die Schwerkraft wirkt entlang der lokalen Han
 - `S` / Pfeil nach unten: Bremsen
 - `A`, `D` / Pfeile links, rechts: Kurven fahren
 - `R`: Neustart
+- `Leertaste`: Springen – in der Luft `W`/`S` für Flips und `A`/`D` für Spins; auf Touch-Geräten gibt es einen Sprung-Button
 - `ESC`: Pausemenü öffnen/schließen (vollständige Pause von Physik, Timer und Bewegung)
 - `C`: Wechsel zwischen Third-Person (Standard) und First-Person-Kamera
 - Auf Touch-Geräten werden On-Screen-Buttons angezeigt, inklusive Menü- und Kamera-Button

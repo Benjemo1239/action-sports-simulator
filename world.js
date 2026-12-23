@@ -3,7 +3,7 @@ import { TERRAIN } from './physics.js';
 export const PISTE_HALF_WIDTH = 15;
 export const GATE_COUNT = 8;
 
-export const centerX = (z) => 30 * Math.sin(z * 0.005);
+export const centerX = (z) => 45 * Math.sin(z * 0.008);
 
 const FOREST_BLOCK = 150;
 const FOREST_LENGTH = 95;
