@@ -10,7 +10,7 @@ Die erste Version enthält eine dunkle, responsive Startseite mit großen Landsc
 
 Der erste spielbare 3D-Prototyp liegt unter [ski.html](ski.html). Er rendert eine kurze Abfahrt mit Three.js (per CDN geladen, ohne Build-Schritt) und zeigt die Grundlagen: Hang, Geschwindigkeit, Kurven und Zeitmessung bis zum Ziel.
 
-Die Physik steckt in `physics.js`: Die Schwerkraft wirkt entlang der lokalen Hangneigung, der Luftwiderstand wächst mit dem Quadrat der Geschwindigkeit, dazu kommen Schneereibung und Bremskraft. Die Höchstgeschwindigkeit ergibt sich daraus natürlich – es gibt keinen künstlichen Geschwindigkeitsgrenzwert. Bergauffahren kostet Schwung und ist nur auf flachen Anstiegen möglich; bleibt man an einem steilen Anstieg stehen, rutscht man kontrolliert rückwärts (im HUD durch `↩` erkennbar). Bäume und Felsen sind Hindernisse: Ein Aufprall kostet stark Tempo und löst einen kurzen Sturz aus, während dessen nicht gelenkt werden kann.
+Die Physik steckt in `physics.js`: Die Schwerkraft wirkt entlang der lokalen Hangneigung, der Luftwiderstand wächst mit dem Quadrat der Geschwindigkeit, dazu kommen Schneereibung und Bremskraft. Die Höchstgeschwindigkeit ergibt sich daraus natürlich – es gibt keinen künstlichen Geschwindigkeitsgrenzwert. Bergauffahren kostet Schwung und ist nur auf flachen Anstiegen möglich; bleibt man an einem steilen Anstieg stehen, rutscht man kontrolliert rückwärts (im HUD durch `↩` erkennbar). Bäume und Felsen liegen in seitlichen Gebieten mit freien Zonen dazwischen; die Piste in der Mitte bleibt frei. Sie sind Hindernisse: Ein Aufprall kostet stark Tempo und löst einen kurzen Sturz aus, während dessen nicht gelenkt werden kann. In der First-Person-Perspektive sind die Ski-Spitzen sichtbar.
 
 ### Steuerung
 
@@ -54,6 +54,7 @@ Anschließend [http://127.0.0.1:8000](http://127.0.0.1:8000) im Browser öffnen.
 - `ski.js`: Three.js-Szene und Spiellogik des Prototypen
 - `physics.js`: Physik des Skifahrers (Kräfte, Hang, Reibung)
 - `camera.js`: First-/Third-Person-Kamera mit sanftem Perspektivwechsel
+- `world.js`: Generiert die Strecke mit freier Piste und Wald-/Felsengebieten
 - `assets/`: Lokale Bildassets
 
 Three.js wird für die 3D-Spielewelten per CDN als ES-Modul geladen. Für Startseite und Prototypen wird kein Build-Schritt benötigt.
