@@ -169,6 +169,7 @@ const start = (renderer) => {
   let paused = false;
   let cameraBlend = 0;
   let cameraTarget = 0;
+  let stunVisual = 0;
 
   const keyMap = {
     KeyW: 'throttle',
@@ -207,6 +208,7 @@ const start = (renderer) => {
     pauseMenuEl.hidden = true;
     confirmHomeEl.hidden = true;
     paused = false;
+    stunVisual = 0;
     clearInput();
     cameraRig.reset(state, cameraBlend);
   };
@@ -301,10 +303,16 @@ const start = (renderer) => {
         finishEl.hidden = false;
       }
 
-      player.position.set(state.x, terrainHeight(state.x, state.z), state.z);
+      stunVisual += ((state.stun > 0 ? 1 : 0) - stunVisual) * 0.15;
+      player.position.set(
+        state.x - Math.sin(state.heading) * 1.2 * stunVisual,
+        terrainHeight(state.x, state.z),
+        state.z - Math.cos(state.heading) * 1.2 * stunVisual,
+      );
       player.rotation.y = state.heading;
-      player.rotation.x = THREE.MathUtils.lerp(player.rotation.x, state.stun > 0 ? 1.25 : 0, 0.12);
+      player.rotation.x = -1.35 * stunVisual;
       head.visible = cameraBlend < 0.5;
+      body.visible = cameraBlend < 0.5;
       const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
       const steerAuthority = Math.min(Math.abs(state.speed) / 6, 1);
       player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);
