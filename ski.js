@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TERRAIN, terrainHeight, createRun, stepRun } from './physics.js';
 import { createCameraRig } from './camera.js';
-import { createWorld, PISTE_HALF_WIDTH } from './world.js';
+import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
 
 const formatTime = (seconds) => {
   const minutes = Math.floor(seconds / 60);
@@ -117,6 +117,7 @@ const start = (renderer) => {
       const post = new THREE.Mesh(gatePostGeometry, gatePostMaterial);
       post.position.set(side * gate.halfWidth, 1.5, 0);
       group.add(post);
+      obstacles.push({ x: gate.x + side * gate.halfWidth, z: gate.z, radius: 0.25 });
     }
     const bar = new THREE.Mesh(new THREE.BoxGeometry(gate.halfWidth * 2 + 0.4, 0.25, 0.15), gateBarMaterial);
     bar.position.y = 3;
@@ -128,7 +129,7 @@ const start = (renderer) => {
   const markerPositions = [];
   for (const side of [-1, 1]) {
     for (let z = 20; z < TERRAIN.length - 20; z += 12) {
-      markerPositions.push({ x: side * PISTE_HALF_WIDTH, z });
+      markerPositions.push({ x: centerX(z) + side * PISTE_HALF_WIDTH, z });
     }
   }
   const markerGeometry = new THREE.CylinderGeometry(0.07, 0.07, 1.4, 5);
@@ -156,7 +157,7 @@ const start = (renderer) => {
   );
   banner.position.y = 5;
   gate.add(banner);
-  gate.position.set(0, terrainHeight(0, TERRAIN.finishZ), TERRAIN.finishZ);
+  gate.position.set(centerX(TERRAIN.finishZ), terrainHeight(centerX(TERRAIN.finishZ), TERRAIN.finishZ), TERRAIN.finishZ);
   scene.add(gate);
 
   const player = new THREE.Group();
@@ -170,10 +171,15 @@ const start = (renderer) => {
     new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: 0.4 }),
   );
   head.position.y = 1.95;
-  const skiGeometry = new THREE.BoxGeometry(0.12, 0.05, 2.2);
   const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
   for (const side of [-1, 1]) {
-    const ski = new THREE.Mesh(skiGeometry, skiMaterial);
+    const ski = new THREE.Group();
+    const skiMain = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 1.8), skiMaterial);
+    skiMain.position.z = 0.25;
+    const skiTip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.55), skiMaterial);
+    skiTip.position.set(0, 0.11, 1.32);
+    skiTip.rotation.x = -0.45;
+    ski.add(skiMain, skiTip);
     ski.position.set(side * 0.18, 0.06, 0.35);
     player.add(ski);
   }
