@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b10">
+  <meta name="description" content="Action Sports Simulator: Spielbarer 3D-Snowboard-Prototyp mit Three.js.">
+  <title>Snowboard-Prototyp — Action Sports Simulator</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="ski.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="snowboard.js"></script>
+</head>
+<body class="ski-page">
+  <main id="main">
+    <div id="scene" class="scene" role="img" aria-label="3D-Ansicht der Snowboard-Abfahrt"></div>
+
+    <header class="ski-hud">
+      <button class="button button--ghost button--small" type="button" data-pause aria-label="Pausemenü öffnen">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Menü
+      </button>
+      <div class="ski-hud__right">
+        <button class="button button--ghost button--small" type="button" data-mute aria-label="Sound ein- oder ausschalten">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8v4h3l4 3V5L7 8H4Z" fill="currentColor"/><path d="M14 7c1.5 1.5 1.5 4.5 0 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span data-mute-label>Sound</span>
+        </button>
+        <button class="button button--ghost button--small" type="button" data-camera aria-label="Kamera-Perspektive wechseln">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h3l1.5-2h5L14 7h3v9H3V7Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="10" cy="11" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span data-camera-label>3. Person</span>
+        </button>
+        <div class="ski-hud__stats" aria-live="off">
+          <div>
+            <strong data-gates>0/8</strong>
+            <span>Tore</span>
+          </div>
+          <div>
+            <strong data-speed>0</strong>
+            <span>km/h</span>
+          </div>
+          <div>
+            <strong data-time>0:00.0</strong>
+            <span>Zeit</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <p class="ski-help">
+      <kbd>W</kbd> Gas <kbd>S</kbd> Bremse <kbd>A</kbd><kbd>D</kbd> Kurven <kbd>Leertaste</kbd> Springen <kbd>C</kbd> Kamera <kbd>R</kbd> Neustart
+    </p>
+
+    <div class="touch-controls" aria-label="Touch-Steuerung">
+      <div class="touch-controls__group">
+        <button type="button" data-input="left" aria-label="Nach links kurven">←</button>
+        <button type="button" data-input="right" aria-label="Nach rechts kurven">→</button>
+      </div>
+      <div class="touch-controls__group">
+        <button type="button" data-input="brake" aria-label="Bremsen">Bremse</button>
+        <button type="button" data-input="throttle" aria-label="Gas geben">Gas</button>
+      </div>
+    </div>
+
+    <button class="touch-jump" type="button" data-input="jump" aria-label="Springen">↑</button>
+
+    <div class="trick-toast" data-trick role="status"></div>
+
+    <div class="ski-overlay" data-loading>
+      <p class="eyebrow">Snowboard-Prototyp</p>
+      <h1>Lädt die <span>Abfahrt …</span></h1>
+      <p>Three.js wird vom CDN geladen. Bitte kurz warten.</p>
+    </div>
+
+    <div class="ski-overlay" data-finish hidden>
+      <p class="eyebrow">Abfahrt geschafft</p>
+      <h1>Ziel <span>erreicht!</span></h1>
+      <p>Deine Zeit: <strong class="ski-overlay__time" data-finish-time></strong></p>
+      <p class="ski-overlay__best" data-new-best hidden>Neue Bestzeit!</p>
+      <p>Bestzeit: <strong class="ski-overlay__time" data-best-time></strong></p>
+      <div class="ski-overlay__actions">
+        <button class="button" type="button" data-restart>Nochmal fahren</button>
+        <a class="button button--ghost" href="index.html">Zur Startseite</a>
+      </div>
+    </div>
+
+    <div class="ski-overlay" data-pause-menu hidden>
+      <p class="eyebrow">Pause</p>
+      <h1>Spiel <span>pausiert</span></h1>
+      <div class="ski-overlay__actions ski-overlay__actions--column">
+        <button class="button" type="button" data-resume>Weiterfahren</button>
+        <button class="button button--ghost" type="button" data-restart-menu>Strecke neu starten</button>
+        <button class="button button--ghost" type="button" data-home>Zurück zum Hauptmenü</button>
+      </div>
+    </div>
+
+    <div class="ski-overlay" data-confirm-home hidden>
+      <p class="eyebrow">Sicherheitsabfrage</p>
+      <h1>Zur Startseite <span>wechseln?</span></h1>
+      <p>Der aktuelle Lauf und deine Zeit gehen verloren.</p>
+      <div class="ski-overlay__actions">
+        <button class="button" type="button" data-confirm-yes>Ja, zurück zur Startseite</button>
+        <button class="button button--ghost" type="button" data-confirm-no>Abbrechen</button>
+      </div>
+    </div>
+
+    <div class="ski-overlay" data-error hidden>
+      <p class="eyebrow">Fehler</p>
+      <h1>3D-Ansicht <span>nicht verfügbar</span></h1>
+      <p data-error-message>Die 3D-Szene konnte nicht gestartet werden.</p>
+      <p>Bitte einen aktuellen Browser mit WebGL verwenden und die Internetverbindung prüfen (Three.js wird vom CDN geladen).</p>
+      <div class="ski-overlay__actions">
+        <a class="button button--ghost" href="index.html">Zur Startseite</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
