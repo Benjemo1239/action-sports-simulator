@@ -18,7 +18,7 @@ export const createCameraRig = (camera) => {
     const groundY = terrainHeight(state.x, state.z);
     forward.set(sinH, 0, cosH);
 
-    desiredThird.set(state.x - forward.x * 9, groundY + 4.5, state.z - forward.z * 9);
+    desiredThird.set(state.x - forward.x * 9, groundY + 4.5 + state.yOffset, state.z - forward.z * 9);
     const minY = terrainHeight(desiredThird.x, desiredThird.z) + 1.5;
     if (desiredThird.y < minY) desiredThird.y = minY;
 
@@ -29,7 +29,14 @@ export const createCameraRig = (camera) => {
       thirdPosition.lerp(desiredThird, 1 - Math.pow(0.001, dt));
     }
 
-    firstPosition.set(state.x - forward.x * 0.25, groundY + 1.75, state.z - forward.z * 0.25);
+    const viewHeading = state.heading + (state.airborne ? state.spin : 0);
+    const viewSin = Math.sin(viewHeading);
+    const viewCos = Math.cos(viewHeading);
+    firstPosition.set(
+      state.x - viewSin * 0.25,
+      groundY + 1.75 + state.yOffset,
+      state.z - viewCos * 0.25,
+    );
 
     const eased = blend * blend * (3 - 2 * blend);
     desiredPosition.copy(thirdPosition).lerp(firstPosition, eased);
@@ -45,9 +52,9 @@ export const createCameraRig = (camera) => {
     const gradeForward = dhDx * sinH + dhDz * cosH;
     const pitch = 0.5 + Math.atan(gradeForward) * 0.5;
     firstTarget.set(
-      firstPosition.x + forward.x * 20 * Math.cos(pitch),
+      firstPosition.x + viewSin * 20 * Math.cos(pitch),
       firstPosition.y - 20 * Math.sin(pitch),
-      firstPosition.z + forward.z * 20 * Math.cos(pitch),
+      firstPosition.z + viewCos * 20 * Math.cos(pitch),
     );
 
     lookTarget.copy(thirdTarget).lerp(firstTarget, eased);
