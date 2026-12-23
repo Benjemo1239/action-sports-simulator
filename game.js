@@ -206,7 +206,7 @@ const start = (renderer) => {
   });
   scene.add(markers);
 
-  const rampMaterial = new THREE.MeshStandardMaterial({ color: '#3a7bd5', roughness: 0.7 });
+  const rampMaterial = new THREE.MeshStandardMaterial({ color: '#e6eef5', roughness: 0.9 });
   for (const ramp of world.ramps) {
     const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(ramp.width, 0.3, ramp.length * 1.05), rampMaterial);
     rampMesh.position.set(
@@ -265,6 +265,7 @@ const start = (renderer) => {
   const skinMaterial = new THREE.MeshStandardMaterial({ color: '#e8b48c', roughness: 0.6 });
   const helmetMaterial = new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: 0.35 });
   const goggleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.2, metalness: 0.4 });
+  const bootMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
 
   const buildPlayer = (mode) => {
     if (player) scene.remove(player);
@@ -282,6 +283,9 @@ const start = (renderer) => {
         leg.position.set(side * 0.14, 0.45, 0);
         leg.rotation.x = 0.25;
         rider.add(leg);
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.32), bootMaterial);
+        boot.position.set(side * 0.14, 0.12, 0.1);
+        rider.add(boot);
       }
     } else {
       const boardMaterial = new THREE.MeshStandardMaterial({ color: '#8e6bff', roughness: 0.5 });
@@ -302,6 +306,9 @@ const start = (renderer) => {
         leg.position.set(0, 0.45, zSide * 0.22);
         leg.rotation.x = zSide * 0.15;
         rider.add(leg);
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.32), bootMaterial);
+        boot.position.set(0, 0.12, zSide * 0.22 + 0.08);
+        rider.add(boot);
       }
     }
 
@@ -317,6 +324,9 @@ const start = (renderer) => {
         arm.rotation.x = 0.6;
         arm.rotation.z = side * 0.25;
         rider.add(arm);
+        const glove = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), bootMaterial);
+        glove.position.set(side * 0.36, 0.95, 0.32);
+        rider.add(glove);
       }
     } else {
       for (const zSide of [-1, 1]) {
@@ -325,6 +335,9 @@ const start = (renderer) => {
         arm.rotation.x = zSide * 0.5;
         arm.rotation.z = -0.4;
         rider.add(arm);
+        const glove = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), bootMaterial);
+        glove.position.set(0.34, 0.95, zSide * 0.32);
+        rider.add(glove);
       }
       rider.rotation.y = 0.35;
     }
@@ -340,8 +353,9 @@ const start = (renderer) => {
     helmet.position.set(0, 1.65, mode === 'ski' ? 0.1 : 0.03);
     rider.add(helmet);
 
-    const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.08), goggleMaterial);
+    const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.13, 0.1), goggleMaterial);
     goggles.position.set(0, 1.63, mode === 'ski' ? 0.28 : 0.22);
+    goggles.rotation.x = -0.15;
     rider.add(goggles);
 
     if (mode === 'ski') {
