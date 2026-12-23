@@ -23,6 +23,7 @@ const cameraLabelEl = document.querySelector('[data-camera-label]');
 const gatesEl = document.querySelector('[data-gates]');
 const bestTimeEl = document.querySelector('[data-best-time]');
 const newBestEl = document.querySelector('[data-new-best]');
+const trickEl = document.querySelector('[data-trick]');
 
 const bestTimeKey = 'ass-ski-best-time';
 
@@ -189,6 +190,27 @@ const start = (renderer) => {
     scene.add(rampMesh);
   }
 
+  const railMaterial = new THREE.MeshStandardMaterial({ color: '#9aa7b4', roughness: 0.3, metalness: 0.8 });
+  for (const rail of world.rails) {
+    const railMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, rail.length), railMaterial);
+    railMesh.position.set(
+      rail.x,
+      terrainHeight(rail.x, rail.z + rail.length / 2) + rail.height,
+      rail.z + rail.length / 2,
+    );
+    railMesh.castShadow = true;
+    scene.add(railMesh);
+    for (const t of [0.1, 0.9]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, rail.height, 6), railMaterial);
+      post.position.set(
+        rail.x,
+        terrainHeight(rail.x, rail.z + rail.length * t) + rail.height / 2,
+        rail.z + rail.length * t,
+      );
+      scene.add(post);
+    }
+  }
+
   const gate = new THREE.Group();
   const poleGeometry = new THREE.CylinderGeometry(0.18, 0.18, 5, 8);
   const poleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.6 });
@@ -207,16 +229,49 @@ const start = (renderer) => {
   scene.add(gate);
 
   const player = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.34, 0.75, 4, 8),
-    new THREE.MeshStandardMaterial({ color: '#ff7a59', roughness: 0.7 }),
+  const rider = new THREE.Group();
+
+  const pantsMaterial = new THREE.MeshStandardMaterial({ color: '#1a2433', roughness: 0.8 });
+  const jacketMaterial = new THREE.MeshStandardMaterial({ color: '#ff7a59', roughness: 0.7 });
+  const helmetMaterial = new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: 0.35 });
+  const skinMaterial = new THREE.MeshStandardMaterial({ color: '#e8b48c', roughness: 0.6 });
+  const goggleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.2, metalness: 0.4 });
+
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.5, 4, 8), pantsMaterial);
+    leg.position.set(side * 0.14, 0.45, 0);
+    leg.rotation.x = 0.25;
+    rider.add(leg);
+  }
+
+  const jacket = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.5, 4, 8), jacketMaterial);
+  jacket.position.set(0, 1.1, 0.05);
+  jacket.rotation.x = 0.2;
+  rider.add(jacket);
+
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.4, 4, 8), jacketMaterial);
+    arm.position.set(side * 0.36, 1.2, 0.12);
+    arm.rotation.x = 0.6;
+    arm.rotation.z = side * 0.25;
+    rider.add(arm);
+  }
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), skinMaterial);
+  head.position.set(0, 1.62, 0.12);
+  rider.add(head);
+
+  const helmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    helmetMaterial,
   );
-  body.position.y = 1.15;
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.26, 16, 12),
-    new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: 0.4 }),
-  );
-  head.position.y = 1.95;
+  helmet.position.set(0, 1.65, 0.1);
+  rider.add(helmet);
+
+  const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.08), goggleMaterial);
+  goggles.position.set(0, 1.63, 0.28);
+  rider.add(goggles);
+
   const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
   for (const side of [-1, 1]) {
     const ski = new THREE.Group();
@@ -229,7 +284,7 @@ const start = (renderer) => {
     ski.position.set(side * 0.18, 0.06, 0.35);
     player.add(ski);
   }
-  player.add(body, head);
+  player.add(rider);
   player.rotation.order = 'YXZ';
   player.traverse((child) => {
     if (child.isMesh) child.castShadow = true;
@@ -242,6 +297,8 @@ const start = (renderer) => {
   let cameraBlend = 0;
   let cameraTarget = 0;
   let stunVisual = 0;
+  let lastShownTrick = null;
+  let trickTimer;
 
   const keyMap = {
     KeyW: 'throttle',
@@ -282,6 +339,8 @@ const start = (renderer) => {
     confirmHomeEl.hidden = true;
     paused = false;
     stunVisual = 0;
+    lastShownTrick = null;
+    trickEl.classList.remove('is-visible');
     clearInput();
     cameraRig.reset(state, cameraBlend);
   };
@@ -365,7 +424,7 @@ const start = (renderer) => {
       if (cameraBlend < cameraTarget) cameraBlend = Math.min(cameraBlend + blendStep, cameraTarget);
       else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
 
-      stepRun(state, input, dt, obstacles, world.gates, world.ramps);
+      stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails);
 
       if (state.finished) {
         finishTimeEl.textContent = formatTime(state.time);
@@ -392,8 +451,7 @@ const start = (renderer) => {
         player.rotation.x = -1.35 * stunVisual;
         player.rotation.y = state.heading;
       }
-      head.visible = cameraBlend < 0.5;
-      body.visible = cameraBlend < 0.5;
+      rider.visible = cameraBlend < 0.5;
       const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
       const steerAuthority = Math.min(Math.abs(state.speed) / 6, 1);
       player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);
@@ -401,6 +459,13 @@ const start = (renderer) => {
       cameraRig.update(state, dt, cameraBlend);
 
       gatesEl.textContent = `${state.gatesPassed}/${world.gates.length}`;
+      if (state.lastTrick && state.lastTrick !== lastShownTrick) {
+        lastShownTrick = state.lastTrick;
+        trickEl.textContent = state.lastTrick;
+        trickEl.classList.add('is-visible');
+        window.clearTimeout(trickTimer);
+        trickTimer = window.setTimeout(() => trickEl.classList.remove('is-visible'), 2200);
+      }
       const kmh = Math.round(Math.abs(state.speed) * 3.6 * 0.75);
       speedEl.textContent = state.speed < -0.3 ? `↩ ${kmh}` : String(kmh);
       timeEl.textContent = formatTime(state.time);

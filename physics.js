@@ -45,9 +45,11 @@ export const createRun = () => ({
   flip: 0,
   spin: 0,
   onRamp: null,
+  grinding: null,
+  lastTrick: null,
 });
 
-export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []) => {
+export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = [], rails = []) => {
   if (state.finished) return;
 
   if (state.stun > 0) state.stun = Math.max(0, state.stun - dt);
@@ -56,7 +58,18 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
   if (!state.started && (input.throttle || input.brake || input.jump || state.speed !== 0)) state.started = true;
   if (state.started) state.time += dt;
 
-  if (state.airborne) {
+  if (state.grinding) {
+    const rail = state.grinding;
+    state.x = rail.x;
+    state.z += state.speed * dt;
+    state.yOffset = rail.height;
+    state.speed = Math.max(0, state.speed - 0.5 * dt);
+    if (state.z > rail.z + rail.length) {
+      state.grinding = null;
+      state.airborne = true;
+      state.vy = 0;
+    }
+  } else if (state.airborne) {
     state.vy -= GRAVITY * dt;
     state.yOffset += state.vy * dt;
     if (input.throttle) state.flip += FLIP_RATE * dt;
@@ -68,7 +81,24 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
     state.z += Math.cos(state.heading) * state.speed * dt;
     state.x = clamp(state.x, -TERRAIN.width / 2 + 4, TERRAIN.width / 2 - 4);
     state.z = clamp(state.z, 0, TERRAIN.length - 4);
-    if (state.yOffset <= 0) {
+    const rail = rails.find(
+      (r) =>
+        state.vy < 0 &&
+        Math.abs(state.x - r.x) <= 0.8 &&
+        state.z >= r.z &&
+        state.z <= r.z + r.length &&
+        state.yOffset <= r.height + 0.3 &&
+        state.yOffset >= r.height - 0.5,
+    );
+    if (rail) {
+      state.grinding = rail;
+      state.airborne = false;
+      state.yOffset = rail.height;
+      state.vy = 0;
+      state.x = rail.x;
+      state.flip = 0;
+      state.spin = 0;
+    } else if (state.yOffset <= 0) {
       state.yOffset = 0;
       state.vy = 0;
       state.airborne = false;
@@ -80,7 +110,14 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
         state.speed *= 0.3;
         state.flip = 0;
         state.spin = 0;
+        state.lastTrick = null;
       } else {
+        const flips = Math.round(Math.abs(state.flip) / twoPi);
+        const spins = Math.round(Math.abs(state.spin) / twoPi);
+        const trickParts = [];
+        if (flips > 0) trickParts.push(flips === 1 ? state.flip > 0 ? 'Frontflip' : 'Backflip' : `${flips}× Flip`);
+        if (spins > 0) trickParts.push(spins === 1 ? '360° Spin' : `${spins * 360}° Spin`);
+        state.lastTrick = trickParts.length ? trickParts.join(' + ') : null;
         state.flip = Math.round(state.flip / twoPi) * twoPi;
         state.spin = Math.round(state.spin / twoPi) * twoPi;
       }
@@ -167,7 +204,7 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
     }
   }
 
-  if (!state.airborne && !stunned && state.speed > 2) {
+  if (!state.airborne && !state.grinding && !stunned && state.speed > 2) {
     for (const obstacle of obstacles) {
       const dx = state.x - obstacle.x;
       const dz = state.z - obstacle.z;
