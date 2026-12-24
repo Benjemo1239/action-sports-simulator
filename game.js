@@ -92,6 +92,43 @@ const createRampGeometry = (ramp) => {
   return geometry;
 };
 
+const colorizeRiderModel = (model, mode) => {
+  const jacket = new THREE.Color(mode === 'ski' ? '#ff7a59' : '#2bd9c7');
+  const skin = new THREE.Color('#e8b48c');
+  const pants = new THREE.Color('#1a2433');
+  const boots = new THREE.Color('#131923');
+  model.traverse((child) => {
+    if (!child.isMesh || !child.geometry?.attributes?.position) return;
+    const positions = child.geometry.attributes.position;
+    let colorAttribute = child.geometry.getAttribute('color');
+    if (!colorAttribute) {
+      colorAttribute = new THREE.BufferAttribute(new Float32Array(positions.count * 3), 3);
+      child.geometry.setAttribute('color', colorAttribute);
+    }
+    for (let i = 0; i < positions.count; i += 1) {
+      const height = positions.getZ(i);
+      const color = height > 1.18 ? skin : height > 0.68 ? jacket : height > 0.16 ? pants : boots;
+      colorAttribute.setXYZ(i, color.r, color.g, color.b);
+    }
+    colorAttribute.needsUpdate = true;
+    if (!child.userData.riderColorized) {
+      const materialIsArray = Array.isArray(child.material);
+      const materials = (materialIsArray ? child.material : [child.material]).filter(Boolean);
+      const coloredMaterials = materials.map((material) => {
+        const colored = material.clone();
+        colored.vertexColors = true;
+        if (colored.color) colored.color.set('#ffffff');
+        colored.roughness = 0.75;
+        return colored;
+      });
+      child.material = materialIsArray ? coloredMaterials : coloredMaterials[0];
+      child.userData.riderColorized = true;
+    }
+    child.castShadow = true;
+    child.receiveShadow = true;
+  });
+};
+
 const container = document.querySelector('#scene');
 const loadingEl = document.querySelector('[data-loading]');
 const finishEl = document.querySelector('[data-finish]');
@@ -398,6 +435,8 @@ const start = (renderer) => {
 
   let player;
   let rider;
+  let playerModel = null;
+  let playerMixer = null;
 
   const pantsMaterial = new THREE.MeshStandardMaterial({ color: '#1a2433', roughness: 0.8 });
   const skinMaterial = new THREE.MeshStandardMaterial({ color: '#e8b48c', roughness: 0.6 });
@@ -522,6 +561,21 @@ const start = (renderer) => {
       }
     }
 
+    if (playerModel) {
+      rider.clear();
+      rider.rotation.y = mode === 'snowboard' ? 0.35 : 0;
+      playerModel.position.set(0, 0, 0);
+      playerModel.rotation.set(0, 0, 0);
+      playerModel.scale.setScalar(1.15);
+      colorizeRiderModel(playerModel, mode);
+      rider.add(playerModel);
+      helmet.position.set(0, 1.52, 0.08);
+      helmet.scale.setScalar(0.9);
+      goggles.position.set(0, 1.49, 0.22);
+      goggles.scale.setScalar(0.9);
+      rider.add(helmet, goggles);
+    }
+
     player.add(rider);
     player.rotation.order = 'YXZ';
     player.traverse((child) => {
@@ -531,6 +585,20 @@ const start = (renderer) => {
   };
 
   buildPlayer(currentMode);
+
+  const loadPlayerModel = async () => {
+    try {
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const gltf = await new GLTFLoader().loadAsync('./assets/rigged-figure.glb');
+      playerModel = gltf.scene;
+      if (gltf.animations.length) {
+        playerMixer = new THREE.AnimationMixer(playerModel);
+        playerMixer.clipAction(gltf.animations[0]).play();
+      }
+      buildPlayer(currentMode);
+    } catch {}
+  };
+  loadPlayerModel();
 
   const rampMaterial = new THREE.MeshStandardMaterial({ color: '#f0f6fb', roughness: 0.9, side: THREE.DoubleSide });
   const railMaterial = new THREE.MeshStandardMaterial({ color: '#e84a1a', roughness: 0.4, metalness: 0.3 });
@@ -916,6 +984,7 @@ const start = (renderer) => {
       else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
 
       stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails, MODE_TUNING[currentMode]);
+      if (playerMixer) playerMixer.update(dt);
 
       if (state.finished) {
         finishTimeEl.textContent = formatTime(state.time);
