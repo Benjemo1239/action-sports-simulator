@@ -40,13 +40,19 @@ export const createMinimap = (canvas, world, bigCanvas) => {
     for (const tree of world.trees) dot(tree.x, tree.z, '#2e5d4a', 2);
     for (const rock of world.rocks) dot(rock.x, rock.z, '#6b7683', 2);
 
-    context.fillStyle = '#ffffff';
     for (const ramp of world.ramps) {
       const [px, py] = project(ramp.x, ramp.z + ramp.length / 2);
+      context.fillStyle = ramp.profile === 'roller' ? '#a9e2ff' : '#ffffff';
       context.fillRect(px - 3, py - 3, 6, 6);
     }
 
-    context.strokeStyle = '#9aa7b4';
+    context.fillStyle = '#2d5f8a';
+    for (const box of world.boxes || []) {
+      const [px, py] = project(box.x, box.z + box.length / 2);
+      context.fillRect(px - 2, py - 3, 4, 6);
+    }
+
+    context.strokeStyle = '#e84a1a';
     context.lineWidth = 2;
     for (const rail of world.rails) {
       const [x1, y1] = project(rail.x, rail.z);

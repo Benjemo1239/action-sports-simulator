@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TERRAIN, terrainHeight, createRun, stepRun } from './physics.js';
+import { TERRAIN, terrainHeight, createRun, stepRun, rampHeightAt, RAMP_SHOULDER } from './physics.js';
 import { createCameraRig } from './camera.js';
 import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
 import { createAudio } from './audio.js';
@@ -14,6 +14,73 @@ const formatTime = (seconds) => {
   const minutes = Math.floor(seconds / 60);
   const rest = seconds - minutes * 60;
   return `${minutes}:${rest.toFixed(1).padStart(4, '0')}`;
+};
+
+const createRampGeometry = (ramp) => {
+  const positions = [];
+  const indices = [];
+  const lengthSegments = Math.max(16, Math.ceil(ramp.length * 2));
+  const widthSegments = 10;
+  const row = widthSegments + 1;
+  const totalWidth = ramp.width + RAMP_SHOULDER * 2;
+
+  const addVertex = (x, z, lift) => {
+    const index = positions.length / 3;
+    positions.push(x, terrainHeight(x, z) + lift, z);
+    return index;
+  };
+  const addQuad = (a, b, c, d) => indices.push(a, b, c, b, d, c);
+
+  for (let iz = 0; iz <= lengthSegments; iz += 1) {
+    const z = ramp.z + (iz / lengthSegments) * ramp.length;
+    for (let ix = 0; ix <= widthSegments; ix += 1) {
+      const x = ramp.x + (ix / widthSegments - 0.5) * totalWidth;
+      addVertex(x, z, rampHeightAt(ramp, z, x) + 0.02);
+    }
+  }
+  for (let iz = 0; iz < lengthSegments; iz += 1) {
+    for (let ix = 0; ix < widthSegments; ix += 1) {
+      const a = iz * row + ix;
+      const b = a + 1;
+      const c = a + row;
+      const d = c + 1;
+      addQuad(a, c, b, d);
+    }
+  }
+
+  for (const ix of [0, widthSegments]) {
+    const bottom = [];
+    for (let iz = 0; iz <= lengthSegments; iz += 1) {
+      const z = ramp.z + (iz / lengthSegments) * ramp.length;
+      const x = ramp.x + (ix / widthSegments - 0.5) * totalWidth;
+      bottom.push(addVertex(x, z, -0.08));
+    }
+    for (let iz = 0; iz < lengthSegments; iz += 1) {
+      const topA = iz * row + ix;
+      const topB = (iz + 1) * row + ix;
+      addQuad(topA, bottom[iz], topB, bottom[iz + 1]);
+    }
+  }
+
+  for (const iz of [0, lengthSegments]) {
+    const z = ramp.z + (iz / lengthSegments) * ramp.length;
+    const bottom = [];
+    for (let ix = 0; ix <= widthSegments; ix += 1) {
+      const x = ramp.x + (ix / widthSegments - 0.5) * totalWidth;
+      bottom.push(addVertex(x, z, -0.08));
+    }
+    for (let ix = 0; ix < widthSegments; ix += 1) {
+      const topA = iz * row + ix;
+      const topB = topA + 1;
+      addQuad(topA, bottom[ix], topB, bottom[ix + 1]);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
 };
 
 const container = document.querySelector('#scene');
@@ -343,7 +410,7 @@ const start = (renderer) => {
 
   buildPlayer(currentMode);
 
-  const rampMaterial = new THREE.MeshStandardMaterial({ color: '#f0f6fb', roughness: 0.9 });
+  const rampMaterial = new THREE.MeshStandardMaterial({ color: '#f0f6fb', roughness: 0.9, side: THREE.DoubleSide });
   const railMaterial = new THREE.MeshStandardMaterial({ color: '#e84a1a', roughness: 0.4, metalness: 0.3 });
   const boxMaterial = new THREE.MeshStandardMaterial({ color: '#2d5f8a', roughness: 0.7 });
   const boxTopMaterial = new THREE.MeshStandardMaterial({ color: '#e8f0f8', roughness: 0.8 });
@@ -374,22 +441,10 @@ const start = (renderer) => {
     }
 
     for (const ramp of world.ramps) {
-      const segments = 12;
-      const segLength = ramp.length / segments;
-      for (let i = 0; i < segments; i += 1) {
-        const h0 = ramp.height * (i / segments) ** 2;
-        const h1 = ramp.height * ((i + 1) / segments) ** 2;
-        const seg = new THREE.Mesh(new THREE.BoxGeometry(ramp.width, 0.15, segLength * 1.15), rampMaterial);
-        seg.position.set(
-          ramp.x,
-          terrainHeight(ramp.x, ramp.z + (i + 0.5) * segLength) + (h0 + h1) / 2,
-          ramp.z + (i + 0.5) * segLength,
-        );
-        seg.rotation.x = -Math.atan((h1 - h0) / segLength);
-        seg.castShadow = true;
-        seg.receiveShadow = true;
-        pisteGroup.add(seg);
-      }
+      const mesh = new THREE.Mesh(createRampGeometry(ramp), rampMaterial);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      pisteGroup.add(mesh);
     }
 
     for (const rail of world.rails) {
@@ -401,14 +456,19 @@ const start = (renderer) => {
         points.push(new THREE.Vector3(x, terrainHeight(x, z) + rail.height, z));
       }
       const curve = new THREE.CatmullRomCurve3(points);
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.1, 8, false), railMaterial);
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, Math.max(32, Math.ceil(rail.length * 2)), 0.1, 8, false),
+        railMaterial,
+      );
       tube.castShadow = true;
       pisteGroup.add(tube);
-      for (const t of [0.1, 0.9]) {
+      const supportCount = Math.max(2, Math.ceil(rail.length / 4) + 1);
+      for (let i = 0; i < supportCount; i += 1) {
+        const t = i / (supportCount - 1);
         const z = rail.z + t * rail.length;
         const x = rail.x + Math.sin(t * Math.PI) * 0.6;
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, rail.height, 6), railMaterial);
-        post.position.set(x, terrainHeight(x, z) + rail.height / 2, z);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, rail.height + 0.1, 6), railMaterial);
+        post.position.set(x, terrainHeight(x, z) + (rail.height + 0.1) / 2, z);
         pisteGroup.add(post);
       }
     }
@@ -431,23 +491,6 @@ const start = (renderer) => {
       top.castShadow = true;
       pisteGroup.add(top);
       obstacles.push({ x: box.x, z: box.z + box.length / 2, radius: Math.max(box.width, box.length) / 2 });
-    }
-
-    if (piste === 'park') {
-      const netMaterial = new THREE.MeshStandardMaterial({ color: '#ff6b35', roughness: 0.8 });
-      for (let z = 100; z < TERRAIN.length - 100; z += 180) {
-        for (const side of [-1, 1]) {
-          const x = centerX(z) + side * (PISTE_HALF_WIDTH + 3);
-          const net = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.1, 16), netMaterial);
-          net.position.set(x, terrainHeight(x, z) + 0.55, z);
-          pisteGroup.add(net);
-          for (const dz of [-8, 8]) {
-            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), netMaterial);
-            pole.position.set(x, terrainHeight(x, z + dz) + 0.6, z + dz);
-            pisteGroup.add(pole);
-          }
-        }
-      }
     }
 
     if (minimapEl) minimap = createMinimap(minimapEl, world, document.querySelector('[data-big-map]'));
