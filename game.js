@@ -3,6 +3,7 @@ import { TERRAIN, terrainHeight, createRun, stepRun } from './physics.js';
 import { createCameraRig } from './camera.js';
 import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
 import { createAudio } from './audio.js';
+import { createMinimap } from './minimap.js';
 
 const MODE_TUNING = {
   ski: {},
@@ -33,6 +34,9 @@ const trickEl = document.querySelector('[data-trick]');
 const muteEl = document.querySelector('[data-mute]');
 const muteLabelEl = document.querySelector('[data-mute-label]');
 const modeLabelEl = document.querySelector('[data-mode-label]');
+const minimapEl = document.querySelector('[data-minimap]');
+const mapOverlayEl = document.querySelector('[data-map-overlay]');
+const mapCloseEl = document.querySelector('[data-map-close]');
 
 let currentMode = document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
 
@@ -138,6 +142,7 @@ const start = (renderer) => {
   scene.add(terrain);
 
   const world = createWorld(piste);
+  const minimap = minimapEl ? createMinimap(minimapEl, world, document.querySelector('[data-big-map]')) : null;
   const obstacles = [];
 
   const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.32, 1.4, 6);
@@ -386,6 +391,7 @@ const start = (renderer) => {
   const state = createRun();
   const input = { throttle: false, brake: false, left: false, right: false };
   let paused = false;
+  let mapOpen = false;
   let cameraBlend = 0;
   let cameraTarget = 0;
   let stunVisual = 0;
@@ -419,6 +425,12 @@ const start = (renderer) => {
     if (paused) clearInput();
   };
 
+  const toggleMap = (value) => {
+    mapOpen = value;
+    if (mapOverlayEl) mapOverlayEl.hidden = !mapOpen;
+    if (mapOpen) clearInput();
+  };
+
   const toggleCamera = () => {
     cameraTarget = cameraTarget === 0 ? 1 : 0;
     cameraLabelEl.textContent = cameraTarget === 1 ? '1. Person' : '3. Person';
@@ -434,6 +446,7 @@ const start = (renderer) => {
     lastShownTrick = null;
     trickEl.classList.remove('is-visible');
     clearInput();
+    toggleMap(false);
     cameraRig.reset(state, cameraBlend);
   };
 
@@ -447,6 +460,10 @@ const start = (renderer) => {
   document.addEventListener('keydown', (event) => {
     if (event.code === 'Escape') {
       event.preventDefault();
+      if (mapOpen) {
+        toggleMap(false);
+        return;
+      }
       if (!confirmHomeEl.hidden) {
         confirmHomeEl.hidden = true;
         pauseMenuEl.hidden = false;
@@ -465,6 +482,11 @@ const start = (renderer) => {
     }
     if (event.code === 'KeyM') {
       switchMode();
+      return;
+    }
+    if (event.code === 'Tab') {
+      event.preventDefault();
+      toggleMap(!mapOpen);
       return;
     }
     if (paused) return;
@@ -486,6 +508,8 @@ const start = (renderer) => {
   document.querySelector('[data-restart-menu]')?.addEventListener('click', reset);
   document.querySelector('[data-restart]')?.addEventListener('click', reset);
   document.querySelector('[data-switch-mode]')?.addEventListener('click', switchMode);
+  minimapEl?.addEventListener('pointerdown', () => toggleMap(true));
+  mapCloseEl?.addEventListener('click', () => toggleMap(false));
   document.querySelector('[data-home]')?.addEventListener('click', () => {
     pauseMenuEl.hidden = true;
     confirmHomeEl.hidden = false;
@@ -523,7 +547,7 @@ const start = (renderer) => {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
 
-    if (!state.finished && !paused) {
+    if (!state.finished && !paused && !mapOpen) {
       const blendStep = dt / 0.6;
       if (cameraBlend < cameraTarget) cameraBlend = Math.min(cameraBlend + blendStep, cameraTarget);
       else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
@@ -574,6 +598,7 @@ const start = (renderer) => {
       const kmh = Math.round(Math.abs(state.speed) * 3.6 * 0.75);
       speedEl.textContent = state.speed < -0.3 ? `↩ ${kmh}` : String(kmh);
       timeEl.textContent = formatTime(state.time);
+      minimap?.draw(state);
     }
 
     renderer.render(scene, camera);

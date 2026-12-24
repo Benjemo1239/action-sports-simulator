@@ -54,6 +54,8 @@
       </div>
     </header>
 
+    <canvas class="minimap" data-minimap width="120" height="120" aria-label="Minimap"></canvas>
+
     <p class="ski-help">
       <kbd>W</kbd> Gas <kbd>S</kbd> Bremse <kbd>A</kbd><kbd>D</kbd> Kurven <kbd>Leertaste</kbd> Springen <kbd>C</kbd> Kamera <kbd>R</kbd> Neustart
     </p>
@@ -72,6 +74,11 @@
     <button class="touch-jump" type="button" data-input="jump" aria-label="Springen">↑</button>
 
     <div class="trick-toast" data-trick role="status"></div>
+
+    <div class="map-overlay" data-map-overlay hidden>
+      <canvas data-big-map width="900" height="600"></canvas>
+      <button class="button" type="button" data-map-close>Karte schließen</button>
+    </div>
 
     <div class="ski-overlay" data-loading>
       <p class="eyebrow">Snowboard-Prototyp</p>

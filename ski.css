@@ -47,6 +47,42 @@
   font-weight: 700;
 }
 
+.minimap {
+  position: fixed;
+  top: 76px;
+  left: 16px;
+  z-index: 10;
+  width: 120px;
+  height: 120px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(8, 11, 16, 0.55);
+  pointer-events: auto;
+}
+
+.map-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  background: rgba(8, 11, 16, 0.92);
+}
+
+.map-overlay[hidden] {
+  display: none;
+}
+
+.map-overlay canvas {
+  max-width: 92vw;
+  max-height: 80vh;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0e1622;
+}
+
 .ski-hud__right .button {
   pointer-events: auto;
 }
