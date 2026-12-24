@@ -16,7 +16,17 @@ import { createMinimap } from './minimap.js';
 
 const MODE_TUNING = {
   ski: {},
-  snowboard: { steerRate: 1.5, thrust: 1.3, frictionKinetic: 0.03, frictionStatic: 0.05, jumpVelocity: 6.5 },
+  snowboard: {
+    steerRate: 1.5,
+    thrust: 1.3,
+    frictionKinetic: 0.03,
+    frictionStatic: 0.05,
+    jumpVelocity: 6.5,
+    grab1: 'Indy',
+    grab2: 'Method',
+    grab3: 'Melon',
+    grab4: 'Stalefish',
+  },
 };
 
 const formatTime = (seconds) => {
@@ -110,6 +120,7 @@ const joystickEl = document.querySelector('[data-joystick]');
 const joystickKnobEl = document.querySelector('[data-joystick-knob]');
 const tiltStatusEl = document.querySelector('[data-tilt-status]');
 const tiltHintEl = document.querySelector('[data-tilt-hint]');
+const trickControlsEl = document.querySelector('[data-trick-controls]');
 
 let currentMode = document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
 
@@ -366,6 +377,7 @@ const start = (renderer) => {
   const bootMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
 
   const buildPlayer = (mode) => {
+    if (trickControlsEl) trickControlsEl.hidden = mode !== 'snowboard';
     if (player) scene.remove(player);
     player = new THREE.Group();
     rider = new THREE.Group();
@@ -591,7 +603,7 @@ const start = (renderer) => {
     tilt: new Set(),
   };
   const updateInput = () => {
-    for (const name of ['throttle', 'brake', 'left', 'right', 'jump']) {
+    for (const name of ['throttle', 'brake', 'left', 'right', 'jump', 'grab1', 'grab2', 'grab3', 'grab4']) {
       input[name] = Object.values(controlSources).some((source) => source.has(name));
     }
   };
@@ -613,6 +625,10 @@ const start = (renderer) => {
     KeyD: 'right',
     ArrowRight: 'right',
     Space: 'jump',
+    KeyQ: 'grab1',
+    KeyE: 'grab2',
+    KeyZ: 'grab3',
+    KeyX: 'grab4',
   };
 
   const clearInput = () => {
@@ -854,6 +870,9 @@ const start = (renderer) => {
       const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
       const steerAuthority = Math.min(Math.abs(state.speed) / 6, 1);
       player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);
+      const grabDirection = state.grab === 'Melon' || state.grab === 'Stalefish' ? -1 : 1;
+      const grabTilt = state.airborne && state.grab ? grabDirection * 0.35 : 0;
+      rider.rotation.z = THREE.MathUtils.lerp(rider.rotation.z, grabTilt, 0.15);
 
       cameraRig.update(state, dt, cameraBlend);
 
@@ -867,7 +886,8 @@ const start = (renderer) => {
         trickTimer = window.setTimeout(() => trickEl.classList.remove('is-visible'), 2200);
       }
       const kmh = Math.round(Math.abs(state.speed) * 3.6 * 0.75);
-      speedEl.textContent = state.speed < -0.3 ? `↩ ${kmh}` : String(kmh);
+      const switched = Math.cos(state.heading) < -0.3;
+      speedEl.textContent = state.speed < -0.3 || switched ? `↩ ${kmh}` : String(kmh);
       timeEl.textContent = formatTime(state.time);
       minimap?.draw(state);
     }
