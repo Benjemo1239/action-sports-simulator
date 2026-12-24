@@ -710,6 +710,7 @@ const start = (renderer) => {
       minimap?.draw(state);
     }
 
+    sky.position.copy(camera.position);
     renderer.render(scene, camera);
   });
 
