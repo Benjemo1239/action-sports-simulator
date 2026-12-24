@@ -11,7 +11,7 @@ export const terrainHeight = (x, z) =>
   Math.sin(x * 0.045) * Math.cos(z * 0.035) * 3 +
   Math.sin(x * 0.02 + z * 0.02) * 5;
 
-const GRAVITY = 9.81;
+const GRAVITY = 12;
 const AIR_DENSITY = 1.2;
 const DRAG_AREA = 0.35;
 const MASS = 85;
@@ -150,6 +150,7 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
       state.vy = 0;
     }
   } else if (state.airborne) {
+    const previousYOffset = state.yOffset;
     state.vy -= GRAVITY * dt;
     state.yOffset += state.vy * dt;
     if (input.throttle) state.flip += FLIP_RATE * dt;
@@ -161,15 +162,18 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
     state.z += Math.cos(state.heading) * state.speed * dt;
     state.x = clamp(state.x, -TERRAIN.width / 2 + 4, TERRAIN.width / 2 - 4);
     state.z = clamp(state.z, 0, TERRAIN.length - 4);
-    const rail = rails.find(
-      (r) =>
+    const rail = rails.find((r) => {
+      const crossedRail =
         state.vy < 0 &&
-        Math.abs(state.x - railCenterAt(r, state.z)) <= 0.8 &&
+        previousYOffset >= r.height - 0.5 &&
+        state.yOffset <= r.height + 0.3;
+      return (
+        crossedRail &&
+        Math.abs(state.x - railCenterAt(r, state.z)) <= 1 &&
         state.z >= r.z &&
-        state.z <= r.z + r.length &&
-        state.yOffset <= r.height + 0.3 &&
-        state.yOffset >= r.height - 0.5,
-    );
+        state.z <= r.z + r.length
+      );
+    });
     if (rail) {
       state.grinding = rail;
       state.airborne = false;

@@ -97,7 +97,10 @@ const newBestEl = document.querySelector('[data-new-best]');
 const trickEl = document.querySelector('[data-trick]');
 const muteEl = document.querySelector('[data-mute]');
 const muteLabelEl = document.querySelector('[data-mute-label]');
-const modeLabelEl = document.querySelector('[data-mode-label]');
+const fpsEl = document.querySelector('[data-fps]');
+const fpsWrapperEl = document.querySelector('[data-fps-wrapper]');
+const fpsToggleEl = document.querySelector('[data-fps-toggle]');
+const fpsToggleLabelEl = document.querySelector('[data-fps-toggle-label]');
 const minimapEl = document.querySelector('[data-minimap]');
 const mapOverlayEl = document.querySelector('[data-map-overlay]');
 const mapCloseEl = document.querySelector('[data-map-close]');
@@ -111,11 +114,37 @@ let currentPiste = query.get('piste') || 'park';
 const audio = createAudio();
 document.addEventListener('keydown', () => audio.start(), { once: true });
 document.addEventListener('pointerdown', () => audio.start(), { once: true });
+const updateSoundSetting = () => {
+  const muted = audio.isMuted();
+  if (muteLabelEl) muteLabelEl.textContent = muted ? 'Aus' : 'An';
+  muteEl?.setAttribute('aria-pressed', String(!muted));
+};
 muteEl?.addEventListener('click', () => {
   audio.start();
-  const muted = audio.toggleMuted();
-  if (muteLabelEl) muteLabelEl.textContent = muted ? 'Stumm' : 'Sound';
+  audio.toggleMuted();
+  updateSoundSetting();
 });
+updateSoundSetting();
+
+let showFps = false;
+try {
+  showFps = window.localStorage.getItem('ass-show-fps') === 'true';
+} catch {
+  showFps = false;
+}
+const updateFpsSetting = () => {
+  if (fpsWrapperEl) fpsWrapperEl.hidden = !showFps;
+  if (fpsToggleLabelEl) fpsToggleLabelEl.textContent = showFps ? 'An' : 'Aus';
+  fpsToggleEl?.setAttribute('aria-pressed', String(showFps));
+};
+fpsToggleEl?.addEventListener('click', () => {
+  showFps = !showFps;
+  try {
+    window.localStorage.setItem('ass-show-fps', String(showFps));
+  } catch {}
+  updateFpsSetting();
+});
+updateFpsSetting();
 
 const getBestTime = () => {
   try {
@@ -540,7 +569,6 @@ const start = (renderer) => {
   const switchMode = () => {
     currentMode = currentMode === 'ski' ? 'snowboard' : 'ski';
     buildPlayer(currentMode);
-    if (modeLabelEl) modeLabelEl.textContent = currentMode === 'ski' ? 'Ski' : 'Snowboard';
     reset();
   };
 
@@ -634,12 +662,22 @@ const start = (renderer) => {
   });
 
   const clock = new THREE.Clock();
+  let fpsFrames = 0;
+  let fpsElapsed = 0;
 
   reset();
   loadingEl.hidden = true;
 
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const frameDt = clock.getDelta();
+    const dt = Math.min(frameDt, 0.05);
+    fpsFrames += 1;
+    fpsElapsed += frameDt;
+    if (fpsElapsed >= 0.5) {
+      if (fpsEl) fpsEl.textContent = String(Math.round(fpsFrames / fpsElapsed));
+      fpsFrames = 0;
+      fpsElapsed = 0;
+    }
 
     if (!state.finished && !paused && !mapOpen) {
       const blendStep = dt / 0.6;
