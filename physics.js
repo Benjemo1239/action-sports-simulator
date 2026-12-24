@@ -87,6 +87,7 @@ export const createRun = () => ({
   airborne: false,
   flip: 0,
   spin: 0,
+  grab: null,
   onRamp: null,
   grinding: null,
   lastTrick: null,
@@ -117,6 +118,7 @@ const resetAfterCrash = (state, obstacles = []) => {
     airborne: false,
     flip: 0,
     spin: 0,
+    grab: null,
     onRamp: null,
     grinding: null,
     stun: 1,
@@ -139,6 +141,7 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
   if (state.started) state.time += dt;
 
   if (state.grinding) {
+    state.grab = null;
     const surface = state.grinding;
     state.x = railCenterAt(surface, state.z);
     state.z += state.speed * dt;
@@ -157,6 +160,11 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
     if (input.brake) state.flip -= FLIP_RATE * dt;
     if (input.left) state.spin += SPIN_RATE * dt;
     if (input.right) state.spin -= SPIN_RATE * dt;
+    state.grab = null;
+    if (input.grab1 && tuning.grab1) state.grab = tuning.grab1;
+    if (input.grab2 && tuning.grab2) state.grab = tuning.grab2;
+    if (input.grab3 && tuning.grab3) state.grab = tuning.grab3;
+    if (input.grab4 && tuning.grab4) state.grab = tuning.grab4;
     state.speed = Math.max(0, state.speed - DRAG * state.speed * state.speed * dt);
     state.x += Math.sin(state.heading) * state.speed * dt;
     state.z += Math.cos(state.heading) * state.speed * dt;
@@ -182,24 +190,32 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
       state.x = railCenterAt(rail, state.z);
       state.flip = 0;
       state.spin = 0;
+      state.grab = null;
     } else if (state.yOffset <= 0) {
       state.yOffset = 0;
       state.vy = 0;
       state.airborne = false;
       const twoPi = Math.PI * 2;
       const flipRest = Math.abs(state.flip - Math.round(state.flip / twoPi) * twoPi);
-      const spinRest = Math.abs(state.spin - Math.round(state.spin / twoPi) * twoPi);
+      const roundedSpin = Math.round(state.spin / Math.PI) * Math.PI;
+      const spinRest = Math.abs(state.spin - roundedSpin);
       if (flipRest > Math.PI / 4 || spinRest > Math.PI / 4) {
         resetAfterCrash(state, obstacles);
       } else {
         const flips = Math.round(Math.abs(state.flip) / twoPi);
-        const spins = Math.round(Math.abs(state.spin) / twoPi);
+        const halfSpins = Math.round(Math.abs(roundedSpin) / Math.PI);
         const trickParts = [];
         if (flips > 0) trickParts.push(flips === 1 ? state.flip > 0 ? 'Frontflip' : 'Backflip' : `${flips}× Flip`);
-        if (spins > 0) trickParts.push(spins === 1 ? '360° Spin' : `${spins * 360}° Spin`);
+        if (halfSpins > 0) {
+          trickParts.push(`${halfSpins * 180}° Spin`);
+          if (halfSpins % 2 === 1) trickParts.push('Switch');
+        }
+        if (state.grab) trickParts.push(state.grab);
         state.lastTrick = trickParts.length ? trickParts.join(' + ') : null;
+        state.heading += roundedSpin;
         state.flip = Math.round(state.flip / twoPi) * twoPi;
-        state.spin = Math.round(state.spin / twoPi) * twoPi;
+        state.spin = 0;
+        state.grab = null;
       }
     }
   } else {
