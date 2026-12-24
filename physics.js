@@ -49,7 +49,7 @@ export const createRun = () => ({
   lastTrick: null,
 });
 
-export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = [], rails = [], tuning = {}) => {
+export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = [], rails = [], boxes = [], tuning = {}) => {
   const steerRate = tuning.steerRate ?? STEER_RATE;
   const thrustForce = tuning.thrust ?? THRUST;
   const frictionKinetic = tuning.frictionKinetic ?? FRICTION_KINETIC;
@@ -64,13 +64,17 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
   if (state.started) state.time += dt;
 
   if (state.grinding) {
-    const rail = state.grinding;
-    const progress = (state.z - rail.z) / rail.length;
-    state.x = rail.x + Math.sin(progress * Math.PI) * 0.6;
+    const surface = state.grinding;
+    const progress = (state.z - surface.z) / surface.length;
+    if (surface.width !== undefined) {
+      state.x = clamp(state.x, surface.x - surface.width / 2, surface.x + surface.width / 2);
+    } else {
+      state.x = surface.x + Math.sin(progress * Math.PI) * 0.6;
+    }
     state.z += state.speed * dt;
-    state.yOffset = rail.height;
+    state.yOffset = surface.height;
     state.speed = Math.max(0, state.speed - 0.5 * dt);
-    if (state.z > rail.z + rail.length) {
+    if (state.z > surface.z + surface.length) {
       state.grinding = null;
       state.airborne = true;
       state.vy = 0;
@@ -96,12 +100,22 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
         state.yOffset <= r.height + 0.3 &&
         state.yOffset >= r.height - 0.5,
     );
-    if (rail) {
-      state.grinding = rail;
+    const box = boxes.find(
+      (b) =>
+        state.vy < 0 &&
+        Math.abs(state.x - b.x) <= b.width / 2 + 0.3 &&
+        state.z >= b.z &&
+        state.z <= b.z + b.length &&
+        state.yOffset <= b.height + 0.3 &&
+        state.yOffset >= b.height - 0.5,
+    );
+    if (rail || box) {
+      const surface = rail || box;
+      state.grinding = surface;
       state.airborne = false;
-      state.yOffset = rail.height;
+      state.yOffset = surface.height;
       state.vy = 0;
-      state.x = rail.x;
+      if (rail) state.x = rail.x;
       state.flip = 0;
       state.spin = 0;
     } else if (state.yOffset <= 0) {
