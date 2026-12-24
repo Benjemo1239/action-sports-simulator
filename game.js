@@ -73,21 +73,6 @@ const createRampGeometry = (ramp) => {
     }
   }
 
-  for (const iz of [0, lengthSegments]) {
-    const z = ramp.z + (iz / lengthSegments) * ramp.length;
-    const center = surfaceCenterAt(ramp, z);
-    const bottom = [];
-    for (let ix = 0; ix <= widthSegments; ix += 1) {
-      const x = center + (ix / widthSegments - 0.5) * totalWidth;
-      bottom.push(addVertex(x, z, -0.08));
-    }
-    for (let ix = 0; ix < widthSegments; ix += 1) {
-      const topA = iz * row + ix;
-      const topB = topA + 1;
-      addQuad(topA, bottom[ix], topB, bottom[ix + 1]);
-    }
-  }
-
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
