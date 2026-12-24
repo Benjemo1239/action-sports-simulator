@@ -15,7 +15,7 @@ Die Physik steckt in `physics.js`: Die Schwerkraft wirkt entlang der lokalen Han
 ### Steuerung
 
 - `W` / Pfeil nach oben: Gas geben
-- `S` / Pfeil nach unten: Bremsen
+- `S` / Pfeil nach unten: Bremsen vorwärts; im Stand oder beim Rückwärtsfahren: Rückwärtsgang
 - `A`, `D` / Pfeile links, rechts: Kurven fahren
 - `R`: Neustart
 - `Leertaste`: Springen – in der Luft `W`/`S` für Flips und `A`/`D` für Spins; auf Touch-Geräten gibt es einen Sprung-Button. Schiefe Landungen führen zu einem Sturz, saubere Landungen rundet das Spiel auf volle Drehungen ab. Die Kameras folgen Sprüngen und Drehungen mit. Vier Rampen auf der Piste werfen dich beim Überfahren mit Tempo automatisch in die Luft – ganz ohne Sprung-Taste. Die Szene nutzt reale Schatten und einen Himmelsverlauf. Synthetischer Sound (Wind und Ski-Carving, ohne Audio-Dateien) startet mit der ersten Eingabe und kann über den Sound-Button stummgeschaltet werden. Zwei Rails laden zum Grinden ein: Springe mit der Leertaste auf eine Schiene und gleite bis zu ihrem Ende. Gelungene Tricks werden mit ihrem Namen angezeigt (z.B. Backflip oder 360° Spin).
@@ -33,7 +33,7 @@ Der Snowboard-Prototyp liegt unter [snowboard.html](snowboard.html). Ski und Sno
 
 ## Pisten und Darstellung
 
-- Zwei Pisten: eine normale Abfahrt und eine Park-Piste (Snowpark) mit Rampen, Rails und Felsen. Der Wechsel ist im Pause-Menü und für **beide Sportarten** verfügbar – Ski und Snowboard können beide Pisten fahren.
+- Zwei Pisten: eine normale Abfahrt mit Slalom-Toren und eine Park-Piste (Snowpark) mit Rampen, Rails und Felsen, aber **ohne Slalom-Tore**. Der Wechsel ist im Pause-Menü und für **beide Sportarten** verfügbar – Ski und Snowboard können beide Pisten fahren. An den Rails stehen kleine Kicker.
 - Ski und Snowboard lassen sich per `M` oder Pause-Menü wechseln.
 - Das Spiel unterstützt auch das Querformat (Landscape) auf dem Smartphone; der Schnee wird mit weicher Schattierung dargestellt.
 - Eine Minimap zeigt Piste, Bäume, Rampen, Rails und Tore mit deiner Position. Antippe sie oder drücke `Tab`, um die große Karte zu öffnen (das Spiel pausiert dabei).
