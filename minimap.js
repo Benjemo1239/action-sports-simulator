@@ -1,4 +1,4 @@
-import { TERRAIN, terrainHeight } from './physics.js';
+import { TERRAIN, railCenterAt } from './physics.js';
 import { centerX, PISTE_HALF_WIDTH } from './world.js';
 
 export const makeProjection = (width, height, view) => {
@@ -49,11 +49,13 @@ export const createMinimap = (canvas, world, bigCanvas) => {
     context.strokeStyle = '#e84a1a';
     context.lineWidth = 2;
     for (const rail of world.rails) {
-      const [x1, y1] = project(rail.x, rail.z);
-      const [x2, y2] = project(rail.x, rail.z + rail.length);
       context.beginPath();
-      context.moveTo(x1, y1);
-      context.lineTo(x2, y2);
+      for (let i = 0; i <= 8; i += 1) {
+        const z = rail.z + (i / 8) * rail.length;
+        const [px, py] = project(railCenterAt(rail, z), z);
+        if (i === 0) context.moveTo(px, py);
+        else context.lineTo(px, py);
+      }
       context.stroke();
     }
 
