@@ -412,8 +412,6 @@ const start = (renderer) => {
 
   const rampMaterial = new THREE.MeshStandardMaterial({ color: '#f0f6fb', roughness: 0.9, side: THREE.DoubleSide });
   const railMaterial = new THREE.MeshStandardMaterial({ color: '#e84a1a', roughness: 0.4, metalness: 0.3 });
-  const boxMaterial = new THREE.MeshStandardMaterial({ color: '#2d5f8a', roughness: 0.7 });
-  const boxTopMaterial = new THREE.MeshStandardMaterial({ color: '#e8f0f8', roughness: 0.8 });
   const rockMaterial = new THREE.MeshStandardMaterial({ color: '#6b7683', roughness: 1, flatShading: true });
   const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
 
@@ -471,26 +469,6 @@ const start = (renderer) => {
         post.position.set(x, terrainHeight(x, z) + (rail.height + 0.1) / 2, z);
         pisteGroup.add(post);
       }
-    }
-
-    for (const box of world.boxes) {
-      const baseY = terrainHeight(box.x, box.z + box.length / 2);
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(box.width, box.height, box.length),
-        boxMaterial,
-      );
-      body.position.set(box.x, baseY + box.height / 2, box.z + box.length / 2);
-      body.castShadow = true;
-      body.receiveShadow = true;
-      pisteGroup.add(body);
-      const top = new THREE.Mesh(
-        new THREE.BoxGeometry(box.width + 0.1, 0.08, box.length + 0.1),
-        boxTopMaterial,
-      );
-      top.position.set(box.x, baseY + box.height + 0.04, box.z + box.length / 2);
-      top.castShadow = true;
-      pisteGroup.add(top);
-      obstacles.push({ x: box.x, z: box.z + box.length / 2, radius: Math.max(box.width, box.length) / 2 });
     }
 
     if (minimapEl) minimap = createMinimap(minimapEl, world, document.querySelector('[data-big-map]'));
@@ -670,7 +648,7 @@ const start = (renderer) => {
       if (cameraBlend < cameraTarget) cameraBlend = Math.min(cameraBlend + blendStep, cameraTarget);
       else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
 
-      stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails, world.boxes || [], MODE_TUNING[currentMode]);
+      stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails, MODE_TUNING[currentMode]);
 
       if (state.finished) {
         finishTimeEl.textContent = formatTime(state.time);

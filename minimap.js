@@ -46,12 +46,6 @@ export const createMinimap = (canvas, world, bigCanvas) => {
       context.fillRect(px - 3, py - 3, 6, 6);
     }
 
-    context.fillStyle = '#2d5f8a';
-    for (const box of world.boxes || []) {
-      const [px, py] = project(box.x, box.z + box.length / 2);
-      context.fillRect(px - 2, py - 3, 4, 6);
-    }
-
     context.strokeStyle = '#e84a1a';
     context.lineWidth = 2;
     for (const rail of world.rails) {
