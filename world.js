@@ -59,11 +59,19 @@ export const createWorld = (piste = 'park') => {
       ].map((rail) => ({ ...rail, x: centerX(rail.z + rail.length / 2) + rail.offset }))
     : [];
 
+  const boxes = isPark
+    ? [
+        { z: 520, length: 8, width: 3, height: 0.8, offset: -4 },
+        { z: 920, length: 10, width: 3, height: 0.9, offset: 4 },
+        { z: 1250, length: 8, width: 3, height: 0.8, offset: 0 },
+      ].map((box) => ({ ...box, x: centerX(box.z + box.length / 2) + box.offset }))
+    : [];
+
   if (isPark) {
     for (const rail of rails) {
       ramps.push({ x: rail.x, z: rail.z - 5, length: 4, width: 3, height: 0.6, offset: 0 });
     }
   }
 
-  return { trees, rocks, gates, ramps, rails, piste };
+  return { trees, rocks, gates, ramps, rails, boxes, piste };
 };

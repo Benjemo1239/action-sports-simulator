@@ -181,7 +181,7 @@ const start = (renderer) => {
     }
   }
   const markerGeometry = new THREE.CylinderGeometry(0.07, 0.07, 1.4, 5);
-  const markerMaterial = new THREE.MeshStandardMaterial({ color: '#ff7a59' });
+  const markerMaterial = new THREE.MeshStandardMaterial({ color: '#ffd700' });
   const markers = new THREE.InstancedMesh(markerGeometry, markerMaterial, markerPositions.length);
   const markerDummy = new THREE.Object3D();
   markerPositions.forEach((position, index) => {
@@ -343,8 +343,10 @@ const start = (renderer) => {
 
   buildPlayer(currentMode);
 
-  const rampMaterial = new THREE.MeshStandardMaterial({ color: '#e6eef5', roughness: 0.9 });
-  const railMaterial = new THREE.MeshStandardMaterial({ color: '#9aa7b4', roughness: 0.3, metalness: 0.8 });
+  const rampMaterial = new THREE.MeshStandardMaterial({ color: '#f0f6fb', roughness: 0.9 });
+  const railMaterial = new THREE.MeshStandardMaterial({ color: '#e84a1a', roughness: 0.4, metalness: 0.3 });
+  const boxMaterial = new THREE.MeshStandardMaterial({ color: '#2d5f8a', roughness: 0.7 });
+  const boxTopMaterial = new THREE.MeshStandardMaterial({ color: '#e8f0f8', roughness: 0.8 });
   const rockMaterial = new THREE.MeshStandardMaterial({ color: '#6b7683', roughness: 1, flatShading: true });
   const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
 
@@ -399,16 +401,36 @@ const start = (renderer) => {
         points.push(new THREE.Vector3(x, terrainHeight(x, z) + rail.height, z));
       }
       const curve = new THREE.CatmullRomCurve3(points);
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.08, 8, false), railMaterial);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.1, 8, false), railMaterial);
       tube.castShadow = true;
       pisteGroup.add(tube);
       for (const t of [0.1, 0.9]) {
         const z = rail.z + t * rail.length;
         const x = rail.x + Math.sin(t * Math.PI) * 0.6;
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, rail.height, 6), railMaterial);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, rail.height, 6), railMaterial);
         post.position.set(x, terrainHeight(x, z) + rail.height / 2, z);
         pisteGroup.add(post);
       }
+    }
+
+    for (const box of world.boxes) {
+      const baseY = terrainHeight(box.x, box.z + box.length / 2);
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(box.width, box.height, box.length),
+        boxMaterial,
+      );
+      body.position.set(box.x, baseY + box.height / 2, box.z + box.length / 2);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      pisteGroup.add(body);
+      const top = new THREE.Mesh(
+        new THREE.BoxGeometry(box.width + 0.1, 0.08, box.length + 0.1),
+        boxTopMaterial,
+      );
+      top.position.set(box.x, baseY + box.height + 0.04, box.z + box.length / 2);
+      top.castShadow = true;
+      pisteGroup.add(top);
+      obstacles.push({ x: box.x, z: box.z + box.length / 2, radius: Math.max(box.width, box.length) / 2 });
     }
 
     if (piste === 'park') {
@@ -605,7 +627,7 @@ const start = (renderer) => {
       if (cameraBlend < cameraTarget) cameraBlend = Math.min(cameraBlend + blendStep, cameraTarget);
       else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
 
-      stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails, MODE_TUNING[currentMode]);
+      stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails, world.boxes || [], MODE_TUNING[currentMode]);
 
       if (state.finished) {
         finishTimeEl.textContent = formatTime(state.time);
