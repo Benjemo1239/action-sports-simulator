@@ -45,25 +45,33 @@ export const createWorld = (piste = 'park') => {
 
   const ramps = isPark
     ? [
-        { z: 450, length: 12, width: 6, height: 1.8, offset: 0 },
-        { z: 800, length: 14, width: 6, height: 2.2, offset: 3 },
-        { z: 1150, length: 12, width: 6, height: 1.8, offset: -3 },
-        { z: 1400, length: 14, width: 6, height: 2.2, offset: 0 },
+        { z: 280, length: 10, width: 5, height: 1.2, offset: -4 },
+        { z: 430, length: 14, width: 6, height: 2.0, offset: 0 },
+        { z: 700, length: 24, width: 8, height: 3.8, offset: 0 },
+        { z: 960, length: 18, width: 7, height: 1.1, offset: 0, profile: 'roller' },
+        { z: 1040, length: 12, width: 6, height: 1.8, offset: -3 },
+        { z: 1160, length: 20, width: 8, height: 1.4, offset: 0, profile: 'roller' },
+        { z: 1300, length: 16, width: 7, height: 2.6, offset: 3 },
+        { z: 1450, length: 10, width: 5, height: 1.4, offset: 0 },
       ].map((ramp) => ({ ...ramp, x: centerX(ramp.z + ramp.length / 2) + ramp.offset }))
     : [];
 
   const rails = isPark
     ? [
-        { z: 600, length: 20, height: 0.9, offset: 0 },
-        { z: 1000, length: 25, height: 1.1, offset: -2 },
+        { z: 560, length: 20, height: 0.9, offset: 0 },
+        { z: 900, length: 25, height: 1.1, offset: -2 },
+        { z: 1190, length: 18, height: 0.8, offset: 4 },
+        { z: 1390, length: 12, height: 1.0, offset: -4 },
       ].map((rail) => ({ ...rail, x: centerX(rail.z + rail.length / 2) + rail.offset }))
     : [];
 
   const boxes = isPark
     ? [
-        { z: 520, length: 8, width: 3, height: 0.8, offset: -4 },
-        { z: 920, length: 10, width: 3, height: 0.9, offset: 4 },
-        { z: 1250, length: 8, width: 3, height: 0.8, offset: 0 },
+        { z: 500, length: 8, width: 3, height: 0.8, offset: -5 },
+        { z: 820, length: 10, width: 3, height: 0.9, offset: 4 },
+        { z: 1080, length: 10, width: 3, height: 0.9, offset: 4 },
+        { z: 1220, length: 8, width: 3, height: 0.8, offset: 0 },
+        { z: 1480, length: 12, width: 4, height: 1.0, offset: -4 },
       ].map((box) => ({ ...box, x: centerX(box.z + box.length / 2) + box.offset }))
     : [];
 

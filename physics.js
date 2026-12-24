@@ -28,6 +28,34 @@ const SPIN_RATE = 5;
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
+export const RAMP_SHOULDER = 0.8;
+
+const rampLateral = (ramp, x) => {
+  const distance = Math.abs(x - ramp.x);
+  const halfWidth = ramp.width / 2;
+  const lateral = distance <= halfWidth ? 1 : Math.max(0, 1 - (distance - halfWidth) / RAMP_SHOULDER);
+  return lateral * lateral * (3 - 2 * lateral);
+};
+
+export const rampHeightAt = (ramp, z, x = ramp.x) => {
+  const progress = clamp((z - ramp.z) / ramp.length, 0, 1);
+  let height;
+  if (ramp.profile === 'roller') {
+    height = progress === 0 || progress === 1 ? 0 : ramp.height * Math.sin(progress * Math.PI);
+  } else {
+    height = ramp.height * progress * progress;
+  }
+  return height * rampLateral(ramp, x);
+};
+
+export const rampSlopeAt = (ramp, z, x = ramp.x) => {
+  const progress = clamp((z - ramp.z) / ramp.length, 0, 1);
+  const slope = ramp.profile === 'roller'
+    ? (ramp.height * Math.PI * Math.cos(progress * Math.PI)) / ramp.length
+    : (2 * ramp.height * progress) / ramp.length;
+  return slope * rampLateral(ramp, x);
+};
+
 export const createRun = () => ({
   x: 0,
   z: TERRAIN.startZ,
@@ -205,19 +233,24 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
     state.z = clamp(state.z, 0, TERRAIN.length - 4);
 
     const ramp = ramps.find(
-      (r) => Math.abs(state.x - r.x) <= r.width / 2 && state.z >= r.z && state.z <= r.z + r.length,
+      (r) =>
+        Math.abs(state.x - r.x) <= r.width / 2 + RAMP_SHOULDER &&
+        state.z >= r.z &&
+        state.z <= r.z + r.length,
     );
     if (ramp) {
       state.onRamp = ramp;
-      const progress = (state.z - ramp.z) / ramp.length;
-      state.yOffset = ramp.height * progress * progress;
+      state.yOffset = rampHeightAt(ramp, state.z, state.x);
     } else if (state.onRamp) {
       const leftRamp = state.onRamp;
       state.onRamp = null;
-      if (state.z > leftRamp.z + leftRamp.length - 0.6 && state.speed > 4) {
+      const launchZ = leftRamp.z + leftRamp.length;
+      const launchHeight = rampHeightAt(leftRamp, launchZ, state.x);
+      const launchVelocity = state.speed * rampSlopeAt(leftRamp, launchZ, state.x) * 1.2;
+      if (leftRamp.profile !== 'roller' && state.z > launchZ - 0.6 && state.speed > 4 && launchVelocity > 0) {
         state.airborne = true;
-        state.vy = state.speed * ((2 * leftRamp.height) / leftRamp.length) * 1.2;
-        state.yOffset = leftRamp.height;
+        state.vy = launchVelocity;
+        state.yOffset = launchHeight;
       } else {
         state.yOffset = 0;
       }
