@@ -336,14 +336,22 @@
   text-align: left;
 }
 
-.settings-select select {
+.settings-select select,
+.settings-select input[type="range"] {
   width: 100%;
+}
+
+.settings-select select {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface-raised);
   color: var(--text);
   font: inherit;
+}
+
+.settings-select input[type="range"] {
+  accent-color: var(--ski);
 }
 
 .settings-hint {
@@ -374,6 +382,11 @@
   pointer-events: auto;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.joystick.is-active {
+  border-color: var(--ski);
+  box-shadow: 0 0 0 3px rgba(114, 203, 255, 0.12);
 }
 
 .joystick__knob {
