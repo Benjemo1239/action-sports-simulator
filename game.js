@@ -105,6 +105,11 @@ const minimapEl = document.querySelector('[data-minimap]');
 const mapOverlayEl = document.querySelector('[data-map-overlay]');
 const mapCloseEl = document.querySelector('[data-map-close]');
 const pisteLabelEl = document.querySelector('[data-piste-label]');
+const controlSchemeEl = document.querySelector('[data-control-scheme]');
+const joystickEl = document.querySelector('[data-joystick]');
+const joystickKnobEl = document.querySelector('[data-joystick-knob]');
+const tiltStatusEl = document.querySelector('[data-tilt-status]');
+const tiltHintEl = document.querySelector('[data-tilt-hint]');
 
 let currentMode = document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
 
@@ -145,6 +150,70 @@ fpsToggleEl?.addEventListener('click', () => {
   updateFpsSetting();
 });
 updateFpsSetting();
+
+const CONTROL_SCHEMES = new Set(['buttons', 'joystick', 'tilt']);
+let controlScheme = 'buttons';
+try {
+  const savedScheme = window.localStorage.getItem('ass-control-scheme');
+  if (CONTROL_SCHEMES.has(savedScheme)) controlScheme = savedScheme;
+} catch {}
+let tiltStatus = 'Neutral halten und das Handy neigen.';
+let tiltPermissionRequested = false;
+let resetControls = () => {};
+
+const updateTiltStatus = () => {
+  if (tiltStatusEl) {
+    tiltStatusEl.hidden = controlScheme !== 'tilt';
+    tiltStatusEl.textContent = tiltStatus;
+  }
+  if (tiltHintEl) tiltHintEl.hidden = controlScheme !== 'tilt';
+};
+
+const requestTiltPermission = async () => {
+  if (tiltPermissionRequested) return;
+  tiltPermissionRequested = true;
+  if (typeof DeviceOrientationEvent === 'undefined') {
+    tiltStatus = 'Neigung wird von diesem Browser nicht unterstützt.';
+    updateTiltStatus();
+    return;
+  }
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      const permission = await DeviceOrientationEvent.requestPermission();
+      tiltStatus = permission === 'granted' ? 'Neigung aktiv.' : 'Neigung wurde nicht erlaubt.';
+      if (permission !== 'granted') tiltPermissionRequested = false;
+    } catch {
+      tiltStatus = 'Neigung konnte nicht aktiviert werden.';
+      tiltPermissionRequested = false;
+    }
+  } else {
+    tiltStatus = 'Neigung aktiv. Neutral halten.';
+  }
+  updateTiltStatus();
+};
+
+document.addEventListener('pointerdown', () => {
+  if (controlScheme === 'tilt') requestTiltPermission();
+}, { once: true });
+
+const updateControlSchemeUI = () => {
+  document.body.dataset.controlScheme = controlScheme;
+  if (controlSchemeEl) controlSchemeEl.value = controlScheme;
+  if (joystickEl) joystickEl.hidden = controlScheme !== 'joystick';
+  updateTiltStatus();
+};
+
+controlSchemeEl?.addEventListener('change', () => {
+  if (!CONTROL_SCHEMES.has(controlSchemeEl.value)) return;
+  controlScheme = controlSchemeEl.value;
+  try {
+    window.localStorage.setItem('ass-control-scheme', controlScheme);
+  } catch {}
+  resetControls();
+  updateControlSchemeUI();
+  if (controlScheme === 'tilt') requestTiltPermission();
+});
+updateControlSchemeUI();
 
 const getBestTime = () => {
   try {
@@ -505,7 +574,7 @@ const start = (renderer) => {
   buildPiste(currentPiste);
 
   const state = createRun();
-  const input = { throttle: false, brake: false, left: false, right: false };
+  const input = { throttle: false, brake: false, left: false, right: false, jump: false };
   let paused = false;
   let mapOpen = false;
   let cameraBlend = 0;
@@ -513,6 +582,26 @@ const start = (renderer) => {
   let stunVisual = 0;
   let lastShownTrick = null;
   let trickTimer;
+  let joystickPointer = null;
+  let tiltCalibration = null;
+  const controlSources = {
+    keyboard: new Set(),
+    touch: new Set(),
+    joystick: new Set(),
+    tilt: new Set(),
+  };
+  const updateInput = () => {
+    for (const name of ['throttle', 'brake', 'left', 'right', 'jump']) {
+      input[name] = Object.values(controlSources).some((source) => source.has(name));
+    }
+  };
+  const setControl = (source, name, value) => {
+    const controls = controlSources[source];
+    if (!controls) return;
+    if (value) controls.add(name);
+    else controls.delete(name);
+    updateInput();
+  };
 
   const keyMap = {
     KeyW: 'throttle',
@@ -527,12 +616,14 @@ const start = (renderer) => {
   };
 
   const clearInput = () => {
-    input.throttle = false;
-    input.brake = false;
-    input.left = false;
-    input.right = false;
+    Object.values(controlSources).forEach((source) => source.clear());
+    updateInput();
     document.querySelectorAll('[data-input].is-active').forEach((button) => button.classList.remove('is-active'));
+    joystickPointer = null;
+    tiltCalibration = null;
+    if (joystickKnobEl) joystickKnobEl.style.transform = 'translate(0, 0)';
   };
+  resetControls = clearInput;
 
   const setPaused = (value) => {
     if (state.finished) return;
@@ -615,12 +706,12 @@ const start = (renderer) => {
     if (!name) return;
     event.preventDefault();
     if (event.repeat) return;
-    input[name] = true;
+    setControl('keyboard', name, true);
   });
 
   document.addEventListener('keyup', (event) => {
     const name = keyMap[event.code];
-    if (name) input[name] = false;
+    if (name) setControl('keyboard', name, false);
   });
 
   document.querySelector('[data-pause]')?.addEventListener('click', () => setPaused(!paused));
@@ -650,15 +741,63 @@ const start = (renderer) => {
       event.preventDefault();
       if (paused) return;
       button.setPointerCapture(event.pointerId);
-      input[name] = true;
+      setControl('touch', name, true);
       button.classList.add('is-active');
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       button.addEventListener(type, () => {
-        input[name] = false;
+        setControl('touch', name, false);
         button.classList.remove('is-active');
       });
     }
+  });
+
+  const updateJoystick = (event) => {
+    if (!joystickEl) return;
+    const rect = joystickEl.getBoundingClientRect();
+    const radius = rect.width * 0.35;
+    const x = THREE.MathUtils.clamp((event.clientX - (rect.left + rect.width / 2)) / radius, -1, 1);
+    const y = THREE.MathUtils.clamp((event.clientY - (rect.top + rect.height / 2)) / radius, -1, 1);
+    if (joystickKnobEl) joystickKnobEl.style.transform = `translate(${x * 30}px, ${y * 30}px)`;
+    const deadzone = 0.18;
+    setControl('joystick', 'left', x < -deadzone);
+    setControl('joystick', 'right', x > deadzone);
+    setControl('joystick', 'throttle', y < -deadzone);
+    setControl('joystick', 'brake', y > deadzone);
+  };
+  const endJoystick = (event) => {
+    if (event.pointerId !== joystickPointer) return;
+    joystickPointer = null;
+    for (const name of ['left', 'right', 'throttle', 'brake']) setControl('joystick', name, false);
+    if (joystickKnobEl) joystickKnobEl.style.transform = 'translate(0, 0)';
+  };
+  joystickEl?.addEventListener('pointerdown', (event) => {
+    if (paused || mapOpen || controlScheme !== 'joystick' || joystickPointer !== null) return;
+    event.preventDefault();
+    joystickPointer = event.pointerId;
+    joystickEl.setPointerCapture(event.pointerId);
+    updateJoystick(event);
+  });
+  joystickEl?.addEventListener('pointermove', (event) => {
+    if (event.pointerId === joystickPointer) updateJoystick(event);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    joystickEl?.addEventListener(type, endJoystick);
+  }
+
+  window.addEventListener('deviceorientation', (event) => {
+    if (controlScheme !== 'tilt' || paused || mapOpen) return;
+    if (typeof event.gamma !== 'number' || typeof event.beta !== 'number') return;
+    if (!tiltCalibration) tiltCalibration = { gamma: event.gamma, beta: event.beta };
+    const gamma = event.gamma - tiltCalibration.gamma;
+    const beta = event.beta - tiltCalibration.beta;
+    const deadzone = 5;
+    const steer = Math.abs(gamma) > deadzone ? THREE.MathUtils.clamp(gamma / 30, -1, 1) : 0;
+    const pitch = Math.abs(beta) > deadzone ? THREE.MathUtils.clamp(beta / 30, -1, 1) : 0;
+    setControl('tilt', 'left', steer < 0);
+    setControl('tilt', 'right', steer > 0);
+    setControl('tilt', 'throttle', pitch > 0);
+    setControl('tilt', 'brake', pitch < 0);
   });
 
   const clock = new THREE.Clock();
