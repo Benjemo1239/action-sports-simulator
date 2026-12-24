@@ -77,7 +77,39 @@ export const createRun = () => ({
   lastTrick: null,
 });
 
-export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = [], rails = [], boxes = [], tuning = {}) => {
+const RESPAWN_DISTANCE = 10;
+
+const resetAfterCrash = (state, obstacles = []) => {
+  const x = clamp(state.x, -TERRAIN.width / 2 + 4, TERRAIN.width / 2 - 4);
+  let z = Math.max(TERRAIN.startZ, state.z - RESPAWN_DISTANCE);
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const blocked = obstacles.some((obstacle) => {
+      const dx = x - obstacle.x;
+      const dz = z - obstacle.z;
+      const radius = obstacle.radius + 0.5;
+      return dx * dx + dz * dz < radius * radius;
+    });
+    if (!blocked) break;
+    z = Math.max(TERRAIN.startZ, z - 4);
+  }
+  Object.assign(state, {
+    x,
+    z,
+    heading: 0,
+    speed: 0,
+    yOffset: 0,
+    vy: 0,
+    airborne: false,
+    flip: 0,
+    spin: 0,
+    onRamp: null,
+    grinding: null,
+    stun: 1,
+    lastTrick: null,
+  });
+};
+
+export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = [], rails = [], tuning = {}) => {
   const steerRate = tuning.steerRate ?? STEER_RATE;
   const thrustForce = tuning.thrust ?? THRUST;
   const frictionKinetic = tuning.frictionKinetic ?? FRICTION_KINETIC;
@@ -128,22 +160,12 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
         state.yOffset <= r.height + 0.3 &&
         state.yOffset >= r.height - 0.5,
     );
-    const box = boxes.find(
-      (b) =>
-        state.vy < 0 &&
-        Math.abs(state.x - b.x) <= b.width / 2 + 0.3 &&
-        state.z >= b.z &&
-        state.z <= b.z + b.length &&
-        state.yOffset <= b.height + 0.3 &&
-        state.yOffset >= b.height - 0.5,
-    );
-    if (rail || box) {
-      const surface = rail || box;
-      state.grinding = surface;
+    if (rail) {
+      state.grinding = rail;
       state.airborne = false;
-      state.yOffset = surface.height;
+      state.yOffset = rail.height;
       state.vy = 0;
-      if (rail) state.x = rail.x;
+      state.x = rail.x;
       state.flip = 0;
       state.spin = 0;
     } else if (state.yOffset <= 0) {
@@ -154,11 +176,7 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
       const flipRest = Math.abs(state.flip - Math.round(state.flip / twoPi) * twoPi);
       const spinRest = Math.abs(state.spin - Math.round(state.spin / twoPi) * twoPi);
       if (flipRest > Math.PI / 4 || spinRest > Math.PI / 4) {
-        state.stun = 1;
-        state.speed *= 0.3;
-        state.flip = 0;
-        state.spin = 0;
-        state.lastTrick = null;
+        resetAfterCrash(state, obstacles);
       } else {
         const flips = Math.round(Math.abs(state.flip) / twoPi);
         const spins = Math.round(Math.abs(state.spin) / twoPi);
@@ -270,8 +288,7 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
       const dz = state.z - obstacle.z;
       const radius = obstacle.radius + 0.5;
       if (dx * dx + dz * dz < radius * radius) {
-        state.speed *= 0.15;
-        state.stun = 1;
+        resetAfterCrash(state, obstacles);
         break;
       }
     }
