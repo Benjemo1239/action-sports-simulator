@@ -372,7 +372,7 @@ const start = (renderer) => {
     }
 
     for (const ramp of world.ramps) {
-      const segments = 8;
+      const segments = 12;
       const segLength = ramp.length / segments;
       for (let i = 0; i < segments; i += 1) {
         const h0 = ramp.height * (i / segments) ** 2;
@@ -408,6 +408,23 @@ const start = (renderer) => {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, rail.height, 6), railMaterial);
         post.position.set(x, terrainHeight(x, z) + rail.height / 2, z);
         pisteGroup.add(post);
+      }
+    }
+
+    if (piste === 'park') {
+      const netMaterial = new THREE.MeshStandardMaterial({ color: '#ff6b35', roughness: 0.8 });
+      for (let z = 100; z < TERRAIN.length - 100; z += 180) {
+        for (const side of [-1, 1]) {
+          const x = centerX(z) + side * (PISTE_HALF_WIDTH + 3);
+          const net = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.1, 16), netMaterial);
+          net.position.set(x, terrainHeight(x, z) + 0.55, z);
+          pisteGroup.add(net);
+          for (const dz of [-8, 8]) {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), netMaterial);
+            pole.position.set(x, terrainHeight(x, z + dz) + 0.6, z + dz);
+            pisteGroup.add(pole);
+          }
+        }
       }
     }
 
@@ -622,7 +639,7 @@ const start = (renderer) => {
 
       cameraRig.update(state, dt, cameraBlend);
 
-      gatesEl.textContent = `${state.gatesPassed}/${world.gates.length}`;
+      gatesEl.textContent = world.gates.length ? `${state.gatesPassed}/${world.gates.length}` : '—';
       audio.update(state.speed, steerInput, !state.airborne && !state.grinding && state.stun <= 0);
       if (state.lastTrick && state.lastTrick !== lastShownTrick) {
         lastShownTrick = state.lastTrick;

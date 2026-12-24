@@ -152,30 +152,36 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
     if (Math.abs(state.speed) > STAND_STILL) {
       const direction = Math.sign(state.speed);
       const friction = -frictionKinetic * normalForce * direction;
-      const brake = input.brake && !stunned ? -BRAKE * direction : 0;
+      let brake = 0;
+      if (input.brake && !stunned) brake = state.speed > 0 ? -BRAKE : -6;
       acceleration = gravity + drag + thrust + friction + brake;
       if (stunned) acceleration -= direction * 6;
     } else {
-      let resting = gravity + thrust;
-      if (input.brake) {
-        resting -= Math.sign(resting) * Math.min(BRAKE, Math.abs(resting));
-      }
-      if (Math.abs(resting) <= frictionStatic * normalForce) {
-        state.speed = 0;
+      if (input.brake && !stunned) {
+        state.speed = Math.max(state.speed - 6 * dt, -8);
         acceleration = 0;
       } else {
-        const direction = Math.sign(resting);
-        acceleration = resting - direction * frictionKinetic * normalForce;
-        if (Math.sign(acceleration) !== direction) {
+        let resting = gravity + thrust;
+        if (input.brake) {
+          resting -= Math.sign(resting) * Math.min(BRAKE, Math.abs(resting));
+        }
+        if (Math.abs(resting) <= frictionStatic * normalForce) {
           state.speed = 0;
           acceleration = 0;
+        } else {
+          const direction = Math.sign(resting);
+          acceleration = resting - direction * frictionKinetic * normalForce;
+          if (Math.sign(acceleration) !== direction) {
+            state.speed = 0;
+            acceleration = 0;
+          }
         }
       }
     }
 
     let nextSpeed = state.speed + acceleration * dt;
     if (Math.sign(nextSpeed) !== Math.sign(state.speed) && state.speed !== 0) nextSpeed = 0;
-    state.speed = nextSpeed;
+    state.speed = Math.max(nextSpeed, -8);
 
     const rollDirection = state.speed < 0 ? -1 : 1;
     state.heading += steerInput * steerRate * steerAuthority * rollDirection * dt;

@@ -36,9 +36,11 @@ export const createWorld = (piste = 'park') => {
   }
 
   const gates = [];
-  for (let i = 0; i < GATE_COUNT; i += 1) {
-    const z = 200 + i * (1200 / (GATE_COUNT - 1));
-    gates.push({ x: centerX(z) + (i % 2 === 0 ? -4 : 4), z, halfWidth: 3.5 });
+  if (!isPark) {
+    for (let i = 0; i < GATE_COUNT; i += 1) {
+      const z = 200 + i * (1200 / (GATE_COUNT - 1));
+      gates.push({ x: centerX(z) + (i % 2 === 0 ? -4 : 4), z, halfWidth: 3.5 });
+    }
   }
 
   const ramps = isPark
@@ -56,6 +58,12 @@ export const createWorld = (piste = 'park') => {
         { z: 1000, length: 25, height: 1.1, offset: -2 },
       ].map((rail) => ({ ...rail, x: centerX(rail.z + rail.length / 2) + rail.offset }))
     : [];
+
+  if (isPark) {
+    for (const rail of rails) {
+      ramps.push({ x: rail.x, z: rail.z - 5, length: 4, width: 3, height: 0.6, offset: 0 });
+    }
+  }
 
   return { trees, rocks, gates, ramps, rails, piste };
 };
