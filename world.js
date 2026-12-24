@@ -5,6 +5,16 @@ export const GATE_COUNT = 8;
 
 export const centerX = (z) => 45 * Math.sin(z * 0.008);
 
+const placeOnPiste = (feature) => {
+  const offset = feature.offset ?? 0;
+  return {
+    ...feature,
+    offset,
+    x: centerX(feature.z + feature.length / 2) + offset,
+    centerAt: (z) => centerX(z) + offset,
+  };
+};
+
 const FOREST_BLOCK = 150;
 const FOREST_LENGTH = 95;
 const ROCK_BLOCK = 210;
@@ -56,7 +66,7 @@ export const createWorld = (piste = 'park') => {
         { z: 1300, length: 16, width: 7, height: 2.6, offset: 3 },
         { z: 1450, length: 10, width: 5, height: 1.4, offset: 0 },
         { z: 1480, length: 12, width: 6, height: 2.0, offset: -4 },
-      ].map((ramp) => ({ ...ramp, x: centerX(ramp.z + ramp.length / 2) + ramp.offset }))
+      ].map(placeOnPiste)
     : [];
 
   const rails = isPark
@@ -67,12 +77,12 @@ export const createWorld = (piste = 'park') => {
         { z: 1190, length: 18, height: 0.8, offset: 4 },
         { z: 1240, length: 16, height: 0.9, offset: 0 },
         { z: 1390, length: 12, height: 1.0, offset: -4 },
-      ].map((rail) => ({ ...rail, x: centerX(rail.z + rail.length / 2) + rail.offset }))
+      ].map(placeOnPiste)
     : [];
 
   if (isPark) {
     for (const rail of rails) {
-      ramps.push({ x: rail.x, z: rail.z - 5, length: 4, width: 3, height: 0.6, offset: 0 });
+      ramps.push(placeOnPiste({ z: rail.z - 5, length: 4, width: 3, height: 0.6, offset: rail.offset }));
     }
   }
 

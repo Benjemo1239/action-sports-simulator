@@ -1,5 +1,14 @@
 import * as THREE from 'three';
-import { TERRAIN, terrainHeight, createRun, stepRun, rampHeightAt, RAMP_SHOULDER } from './physics.js';
+import {
+  TERRAIN,
+  terrainHeight,
+  createRun,
+  stepRun,
+  rampHeightAt,
+  railCenterAt,
+  surfaceCenterAt,
+  RAMP_SHOULDER,
+} from './physics.js';
 import { createCameraRig } from './camera.js';
 import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
 import { createAudio } from './audio.js';
@@ -33,8 +42,9 @@ const createRampGeometry = (ramp) => {
 
   for (let iz = 0; iz <= lengthSegments; iz += 1) {
     const z = ramp.z + (iz / lengthSegments) * ramp.length;
+    const center = surfaceCenterAt(ramp, z);
     for (let ix = 0; ix <= widthSegments; ix += 1) {
-      const x = ramp.x + (ix / widthSegments - 0.5) * totalWidth;
+      const x = center + (ix / widthSegments - 0.5) * totalWidth;
       addVertex(x, z, rampHeightAt(ramp, z, x) + 0.02);
     }
   }
@@ -52,7 +62,8 @@ const createRampGeometry = (ramp) => {
     const bottom = [];
     for (let iz = 0; iz <= lengthSegments; iz += 1) {
       const z = ramp.z + (iz / lengthSegments) * ramp.length;
-      const x = ramp.x + (ix / widthSegments - 0.5) * totalWidth;
+      const center = surfaceCenterAt(ramp, z);
+      const x = center + (ix / widthSegments - 0.5) * totalWidth;
       bottom.push(addVertex(x, z, -0.08));
     }
     for (let iz = 0; iz < lengthSegments; iz += 1) {
@@ -64,9 +75,10 @@ const createRampGeometry = (ramp) => {
 
   for (const iz of [0, lengthSegments]) {
     const z = ramp.z + (iz / lengthSegments) * ramp.length;
+    const center = surfaceCenterAt(ramp, z);
     const bottom = [];
     for (let ix = 0; ix <= widthSegments; ix += 1) {
-      const x = ramp.x + (ix / widthSegments - 0.5) * totalWidth;
+      const x = center + (ix / widthSegments - 0.5) * totalWidth;
       bottom.push(addVertex(x, z, -0.08));
     }
     for (let ix = 0; ix < widthSegments; ix += 1) {
@@ -225,20 +237,6 @@ const start = (renderer) => {
   const gatePostGeometry = new THREE.CylinderGeometry(0.1, 0.1, 3, 8);
   const gatePostMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.6 });
   const gateBarMaterial = new THREE.MeshStandardMaterial({ color: '#a9e2ff', emissive: '#a9e2ff', emissiveIntensity: 0.3 });
-  for (const gate of baseWorld.gates) {
-    const group = new THREE.Group();
-    for (const side of [-1, 1]) {
-      const post = new THREE.Mesh(gatePostGeometry, gatePostMaterial);
-      post.position.set(side * gate.halfWidth, 1.5, 0);
-      group.add(post);
-      obstacles.push({ x: gate.x + side * gate.halfWidth, z: gate.z, radius: 0.25 });
-    }
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(gate.halfWidth * 2 + 0.4, 0.25, 0.15), gateBarMaterial);
-    bar.position.y = 3;
-    group.add(bar);
-    group.position.set(gate.x, terrainHeight(gate.x, gate.z), gate.z);
-    scene.add(group);
-  }
   const baseObstacles = [...obstacles];
 
   const markerPositions = [];
@@ -438,6 +436,21 @@ const start = (renderer) => {
       obstacles.push({ x, z, radius: scale * 0.9 });
     }
 
+    for (const gate of world.gates) {
+      const group = new THREE.Group();
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(gatePostGeometry, gatePostMaterial);
+        post.position.set(side * gate.halfWidth, 1.5, 0);
+        group.add(post);
+        obstacles.push({ x: gate.x + side * gate.halfWidth, z: gate.z, radius: 0.25 });
+      }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(gate.halfWidth * 2 + 0.4, 0.25, 0.15), gateBarMaterial);
+      bar.position.y = 3;
+      group.add(bar);
+      group.position.set(gate.x, terrainHeight(gate.x, gate.z), gate.z);
+      pisteGroup.add(group);
+    }
+
     for (const ramp of world.ramps) {
       const mesh = new THREE.Mesh(createRampGeometry(ramp), rampMaterial);
       mesh.castShadow = true;
@@ -450,7 +463,7 @@ const start = (renderer) => {
       for (let i = 0; i <= 8; i += 1) {
         const t = i / 8;
         const z = rail.z + t * rail.length;
-        const x = rail.x + Math.sin(t * Math.PI) * 0.6;
+        const x = railCenterAt(rail, z);
         points.push(new THREE.Vector3(x, terrainHeight(x, z) + rail.height, z));
       }
       const curve = new THREE.CatmullRomCurve3(points);
@@ -464,7 +477,7 @@ const start = (renderer) => {
       for (let i = 0; i < supportCount; i += 1) {
         const t = i / (supportCount - 1);
         const z = rail.z + t * rail.length;
-        const x = rail.x + Math.sin(t * Math.PI) * 0.6;
+        const x = railCenterAt(rail, z);
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, rail.height + 0.1, 6), railMaterial);
         post.position.set(x, terrainHeight(x, z) + (rail.height + 0.1) / 2, z);
         pisteGroup.add(post);
