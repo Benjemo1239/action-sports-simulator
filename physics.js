@@ -65,7 +65,8 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
 
   if (state.grinding) {
     const rail = state.grinding;
-    state.x = rail.x;
+    const progress = (state.z - rail.z) / rail.length;
+    state.x = rail.x + Math.sin(progress * Math.PI) * 0.6;
     state.z += state.speed * dt;
     state.yOffset = rail.height;
     state.speed = Math.max(0, state.speed - 0.5 * dt);
@@ -188,13 +189,14 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
     );
     if (ramp) {
       state.onRamp = ramp;
-      state.yOffset = ramp.height * ((state.z - ramp.z) / ramp.length);
+      const progress = (state.z - ramp.z) / ramp.length;
+      state.yOffset = ramp.height * progress * progress;
     } else if (state.onRamp) {
       const leftRamp = state.onRamp;
       state.onRamp = null;
       if (state.z > leftRamp.z + leftRamp.length - 0.6 && state.speed > 4) {
         state.airborne = true;
-        state.vy = state.speed * (leftRamp.height / leftRamp.length) * 1.4;
+        state.vy = state.speed * ((2 * leftRamp.height) / leftRamp.length) * 1.2;
         state.yOffset = leftRamp.height;
       } else {
         state.yOffset = 0;

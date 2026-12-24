@@ -37,20 +37,12 @@ const modeLabelEl = document.querySelector('[data-mode-label]');
 const minimapEl = document.querySelector('[data-minimap]');
 const mapOverlayEl = document.querySelector('[data-map-overlay]');
 const mapCloseEl = document.querySelector('[data-map-close]');
+const pisteLabelEl = document.querySelector('[data-piste-label]');
 
 let currentMode = document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
 
 const query = new URLSearchParams(window.location.search);
-const piste = query.get('piste') === 'normal' ? 'normal' : 'park';
-
-const pisteToggleEl = document.querySelector('[data-piste-toggle]');
-if (pisteToggleEl) {
-  const nextPiste = piste === 'park' ? 'normal' : 'park';
-  const nextQuery = new URLSearchParams(window.location.search);
-  nextQuery.set('piste', nextPiste);
-  pisteToggleEl.href = `${window.location.pathname}?${nextQuery.toString()}`;
-  pisteToggleEl.textContent = nextPiste === 'park' ? 'Zur Park-Piste' : 'Zur normalen Piste';
-}
+let currentPiste = query.get('piste') || 'park';
 
 const audio = createAudio();
 document.addEventListener('keydown', () => audio.start(), { once: true });
@@ -141,15 +133,14 @@ const start = (renderer) => {
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  const world = createWorld(piste);
-  const minimap = minimapEl ? createMinimap(minimapEl, world, document.querySelector('[data-big-map]')) : null;
+  const baseWorld = createWorld('park');
   const obstacles = [];
 
   const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.32, 1.4, 6);
   const crownGeometry = new THREE.ConeGeometry(1.5, 4.2, 7);
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#3a2f28', roughness: 1 });
   const crownMaterial = new THREE.MeshStandardMaterial({ color: '#1d3a34', roughness: 1, flatShading: true });
-  for (const { x, z, scale } of world.trees) {
+  for (const { x, z, scale } of baseWorld.trees) {
     const tree = new THREE.Group();
     const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
     trunk.position.y = 0.7 * scale;
@@ -164,22 +155,10 @@ const start = (renderer) => {
     obstacles.push({ x, z, radius: 0.6 * scale });
   }
 
-  const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
-  const rockMaterial = new THREE.MeshStandardMaterial({ color: '#6b7683', roughness: 1, flatShading: true });
-  for (const { x, z, scale } of world.rocks) {
-    const rock = new THREE.Mesh(rockGeometry, rockMaterial);
-    rock.scale.set(scale, scale * 0.7, scale);
-    rock.position.set(x, terrainHeight(x, z) + scale * 0.3, z);
-    rock.rotation.set(Math.random(), Math.random(), Math.random());
-    rock.castShadow = true;
-    scene.add(rock);
-    obstacles.push({ x, z, radius: scale * 0.9 });
-  }
-
   const gatePostGeometry = new THREE.CylinderGeometry(0.1, 0.1, 3, 8);
   const gatePostMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.6 });
   const gateBarMaterial = new THREE.MeshStandardMaterial({ color: '#a9e2ff', emissive: '#a9e2ff', emissiveIntensity: 0.3 });
-  for (const gate of world.gates) {
+  for (const gate of baseWorld.gates) {
     const group = new THREE.Group();
     for (const side of [-1, 1]) {
       const post = new THREE.Mesh(gatePostGeometry, gatePostMaterial);
@@ -193,6 +172,7 @@ const start = (renderer) => {
     group.position.set(gate.x, terrainHeight(gate.x, gate.z), gate.z);
     scene.add(group);
   }
+  const baseObstacles = [...obstacles];
 
   const markerPositions = [];
   for (const side of [-1, 1]) {
@@ -210,41 +190,6 @@ const start = (renderer) => {
     markers.setMatrixAt(index, markerDummy.matrix);
   });
   scene.add(markers);
-
-  const rampMaterial = new THREE.MeshStandardMaterial({ color: '#e6eef5', roughness: 0.9 });
-  for (const ramp of world.ramps) {
-    const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(ramp.width, 0.3, ramp.length * 1.05), rampMaterial);
-    rampMesh.position.set(
-      ramp.x,
-      terrainHeight(ramp.x, ramp.z + ramp.length / 2) + ramp.height / 2,
-      ramp.z + ramp.length / 2,
-    );
-    rampMesh.rotation.x = -Math.atan(ramp.height / ramp.length);
-    rampMesh.castShadow = true;
-    rampMesh.receiveShadow = true;
-    scene.add(rampMesh);
-  }
-
-  const railMaterial = new THREE.MeshStandardMaterial({ color: '#9aa7b4', roughness: 0.3, metalness: 0.8 });
-  for (const rail of world.rails) {
-    const railMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, rail.length), railMaterial);
-    railMesh.position.set(
-      rail.x,
-      terrainHeight(rail.x, rail.z + rail.length / 2) + rail.height,
-      rail.z + rail.length / 2,
-    );
-    railMesh.castShadow = true;
-    scene.add(railMesh);
-    for (const t of [0.1, 0.9]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, rail.height, 6), railMaterial);
-      post.position.set(
-        rail.x,
-        terrainHeight(rail.x, rail.z + rail.length * t) + rail.height / 2,
-        rail.z + rail.length * t,
-      );
-      scene.add(post);
-    }
-  }
 
   const gate = new THREE.Group();
   const poleGeometry = new THREE.CylinderGeometry(0.18, 0.18, 5, 8);
@@ -367,8 +312,8 @@ const start = (renderer) => {
       const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
       for (const side of [-1, 1]) {
         const ski = new THREE.Group();
-        const skiMain = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 1.8), skiMaterial);
-        skiMain.position.z = 0.25;
+        const skiMain = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 2.1), skiMaterial);
+        skiMain.position.z = 0.1;
         const skiTip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.55), skiMaterial);
         skiTip.position.set(0, 0.11, 1.32);
         skiTip.rotation.x = -0.45;
@@ -387,6 +332,80 @@ const start = (renderer) => {
   };
 
   buildPlayer(currentMode);
+
+  const rampMaterial = new THREE.MeshStandardMaterial({ color: '#e6eef5', roughness: 0.9 });
+  const railMaterial = new THREE.MeshStandardMaterial({ color: '#9aa7b4', roughness: 0.3, metalness: 0.8 });
+  const rockMaterial = new THREE.MeshStandardMaterial({ color: '#6b7683', roughness: 1, flatShading: true });
+  const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
+
+  let pisteGroup = new THREE.Group();
+  scene.add(pisteGroup);
+  let world = null;
+  let minimap = null;
+
+  const buildPiste = (piste) => {
+    world = createWorld(piste);
+    obstacles.length = 0;
+    obstacles.push(...baseObstacles);
+    scene.remove(pisteGroup);
+    pisteGroup = new THREE.Group();
+    scene.add(pisteGroup);
+
+    for (const { x, z, scale } of world.rocks) {
+      const rock = new THREE.Mesh(rockGeometry, rockMaterial);
+      rock.scale.set(scale, scale * 0.7, scale);
+      rock.position.set(x, terrainHeight(x, z) + scale * 0.3, z);
+      rock.rotation.set(Math.random(), Math.random(), Math.random());
+      rock.castShadow = true;
+      pisteGroup.add(rock);
+      obstacles.push({ x, z, radius: scale * 0.9 });
+    }
+
+    for (const ramp of world.ramps) {
+      const segments = 8;
+      const segLength = ramp.length / segments;
+      for (let i = 0; i < segments; i += 1) {
+        const h0 = ramp.height * (i / segments) ** 2;
+        const h1 = ramp.height * ((i + 1) / segments) ** 2;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(ramp.width, 0.15, segLength * 1.15), rampMaterial);
+        seg.position.set(
+          ramp.x,
+          terrainHeight(ramp.x, ramp.z + (i + 0.5) * segLength) + (h0 + h1) / 2,
+          ramp.z + (i + 0.5) * segLength,
+        );
+        seg.rotation.x = -Math.atan((h1 - h0) / segLength);
+        seg.castShadow = true;
+        seg.receiveShadow = true;
+        pisteGroup.add(seg);
+      }
+    }
+
+    for (const rail of world.rails) {
+      const points = [];
+      for (let i = 0; i <= 8; i += 1) {
+        const t = i / 8;
+        const z = rail.z + t * rail.length;
+        const x = rail.x + Math.sin(t * Math.PI) * 0.6;
+        points.push(new THREE.Vector3(x, terrainHeight(x, z) + rail.height, z));
+      }
+      const curve = new THREE.CatmullRomCurve3(points);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.08, 8, false), railMaterial);
+      tube.castShadow = true;
+      pisteGroup.add(tube);
+      for (const t of [0.1, 0.9]) {
+        const z = rail.z + t * rail.length;
+        const x = rail.x + Math.sin(t * Math.PI) * 0.6;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, rail.height, 6), railMaterial);
+        post.position.set(x, terrainHeight(x, z) + rail.height / 2, z);
+        pisteGroup.add(post);
+      }
+    }
+
+    if (minimapEl) minimap = createMinimap(minimapEl, world, document.querySelector('[data-big-map]'));
+    if (pisteLabelEl) pisteLabelEl.textContent = piste === 'park' ? 'Snowpark' : 'Normale Piste';
+  };
+
+  buildPiste(currentPiste);
 
   const state = createRun();
   const input = { throttle: false, brake: false, left: false, right: false };
@@ -457,6 +476,12 @@ const start = (renderer) => {
     reset();
   };
 
+  const switchPiste = () => {
+    currentPiste = currentPiste === 'park' ? 'normal' : 'park';
+    buildPiste(currentPiste);
+    reset();
+  };
+
   document.addEventListener('keydown', (event) => {
     if (event.code === 'Escape') {
       event.preventDefault();
@@ -508,6 +533,7 @@ const start = (renderer) => {
   document.querySelector('[data-restart-menu]')?.addEventListener('click', reset);
   document.querySelector('[data-restart]')?.addEventListener('click', reset);
   document.querySelector('[data-switch-mode]')?.addEventListener('click', switchMode);
+  document.querySelector('[data-switch-piste]')?.addEventListener('click', switchPiste);
   minimapEl?.addEventListener('pointerdown', () => toggleMap(true));
   mapCloseEl?.addEventListener('click', () => toggleMap(false));
   document.querySelector('[data-home]')?.addEventListener('click', () => {
