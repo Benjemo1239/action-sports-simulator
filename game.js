@@ -26,6 +26,8 @@ const MODE_TUNING = {
     grab2: 'Method',
     grab3: 'Melon',
     grab4: 'Stalefish',
+    slide1: 'Boardslide',
+    slide2: 'Lipslide',
   },
 };
 
@@ -116,11 +118,14 @@ const mapOverlayEl = document.querySelector('[data-map-overlay]');
 const mapCloseEl = document.querySelector('[data-map-close]');
 const pisteLabelEl = document.querySelector('[data-piste-label]');
 const controlSchemeEl = document.querySelector('[data-control-scheme]');
+const controlSensitivityEl = document.querySelector('[data-control-sensitivity]');
+const sensitivityLabelEl = document.querySelector('[data-sensitivity-label]');
 const joystickEl = document.querySelector('[data-joystick]');
 const joystickKnobEl = document.querySelector('[data-joystick-knob]');
 const tiltStatusEl = document.querySelector('[data-tilt-status]');
 const tiltHintEl = document.querySelector('[data-tilt-hint]');
 const trickControlsEl = document.querySelector('[data-trick-controls]');
+const trickButtons = [...document.querySelectorAll('[data-input^="grab"]')];
 
 let currentMode = document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
 
@@ -171,6 +176,30 @@ try {
 let tiltStatus = 'Neutral halten und das Handy neigen.';
 let tiltPermissionRequested = false;
 let resetControls = () => {};
+let controlSensitivity = 1;
+try {
+  const savedSensitivity = Number.parseFloat(window.localStorage.getItem('ass-control-sensitivity'));
+  if (Number.isFinite(savedSensitivity) && savedSensitivity >= 0.5 && savedSensitivity <= 2) {
+    controlSensitivity = savedSensitivity;
+  }
+} catch {}
+
+const updateSensitivityUI = () => {
+  if (controlSensitivityEl) controlSensitivityEl.value = String(controlSensitivity);
+  if (sensitivityLabelEl) sensitivityLabelEl.textContent = controlSensitivity.toFixed(1);
+};
+
+controlSensitivityEl?.addEventListener('input', () => {
+  const value = Number.parseFloat(controlSensitivityEl.value);
+  if (!Number.isFinite(value)) return;
+  controlSensitivity = Math.min(2, Math.max(0.5, value));
+  try {
+    window.localStorage.setItem('ass-control-sensitivity', String(controlSensitivity));
+  } catch {}
+  resetControls();
+  updateSensitivityUI();
+});
+updateSensitivityUI();
 
 const updateTiltStatus = () => {
   if (tiltStatusEl) {
@@ -595,7 +624,10 @@ const start = (renderer) => {
   let lastShownTrick = null;
   let trickTimer;
   let joystickPointer = null;
+  const joystickTarget = { x: 0, y: 0 };
+  const joystickCurrent = { x: 0, y: 0 };
   let tiltCalibration = null;
+  let tiltOrientation = null;
   const controlSources = {
     keyboard: new Set(),
     touch: new Set(),
@@ -636,7 +668,13 @@ const start = (renderer) => {
     updateInput();
     document.querySelectorAll('[data-input].is-active').forEach((button) => button.classList.remove('is-active'));
     joystickPointer = null;
+    joystickTarget.x = 0;
+    joystickTarget.y = 0;
+    joystickCurrent.x = 0;
+    joystickCurrent.y = 0;
     tiltCalibration = null;
+    tiltOrientation = null;
+    joystickEl?.classList.remove('is-active');
     if (joystickKnobEl) joystickKnobEl.style.transform = 'translate(0, 0)';
   };
   resetControls = clearInput;
@@ -772,26 +810,41 @@ const start = (renderer) => {
     if (!joystickEl) return;
     const rect = joystickEl.getBoundingClientRect();
     const radius = rect.width * 0.35;
-    const x = THREE.MathUtils.clamp((event.clientX - (rect.left + rect.width / 2)) / radius, -1, 1);
-    const y = THREE.MathUtils.clamp((event.clientY - (rect.top + rect.height / 2)) / radius, -1, 1);
-    if (joystickKnobEl) joystickKnobEl.style.transform = `translate(${x * 30}px, ${y * 30}px)`;
-    const deadzone = 0.18;
-    setControl('joystick', 'left', x < -deadzone);
-    setControl('joystick', 'right', x > deadzone);
-    setControl('joystick', 'throttle', y < -deadzone);
-    setControl('joystick', 'brake', y > deadzone);
+    joystickTarget.x = THREE.MathUtils.clamp((event.clientX - (rect.left + rect.width / 2)) / radius, -1, 1);
+    joystickTarget.y = THREE.MathUtils.clamp((event.clientY - (rect.top + rect.height / 2)) / radius, -1, 1);
+    if (joystickKnobEl) joystickKnobEl.style.transform = `translate(${joystickTarget.x * 30}px, ${joystickTarget.y * 30}px)`;
   };
   const endJoystick = (event) => {
     if (event.pointerId !== joystickPointer) return;
     joystickPointer = null;
+    joystickTarget.x = 0;
+    joystickTarget.y = 0;
+    joystickCurrent.x = 0;
+    joystickCurrent.y = 0;
     for (const name of ['left', 'right', 'throttle', 'brake']) setControl('joystick', name, false);
+    joystickEl?.classList.remove('is-active');
     if (joystickKnobEl) joystickKnobEl.style.transform = 'translate(0, 0)';
+  };
+  const updateJoystickInput = (frameDt) => {
+    if (controlScheme !== 'joystick' || joystickPointer === null) {
+      for (const name of ['left', 'right', 'throttle', 'brake']) setControl('joystick', name, false);
+      return;
+    }
+    const smoothing = 1 - Math.pow(0.001, Math.min(frameDt, 0.05));
+    joystickCurrent.x = THREE.MathUtils.lerp(joystickCurrent.x, joystickTarget.x, smoothing);
+    joystickCurrent.y = THREE.MathUtils.lerp(joystickCurrent.y, joystickTarget.y, smoothing);
+    const deadzone = 0.18 / controlSensitivity;
+    setControl('joystick', 'left', joystickCurrent.x < -deadzone);
+    setControl('joystick', 'right', joystickCurrent.x > deadzone);
+    setControl('joystick', 'throttle', joystickCurrent.y < -deadzone);
+    setControl('joystick', 'brake', joystickCurrent.y > deadzone);
   };
   joystickEl?.addEventListener('pointerdown', (event) => {
     if (paused || mapOpen || controlScheme !== 'joystick' || joystickPointer !== null) return;
     event.preventDefault();
     joystickPointer = event.pointerId;
     joystickEl.setPointerCapture(event.pointerId);
+    joystickEl.classList.add('is-active');
     updateJoystick(event);
   });
   joystickEl?.addEventListener('pointermove', (event) => {
@@ -804,12 +857,34 @@ const start = (renderer) => {
   window.addEventListener('deviceorientation', (event) => {
     if (controlScheme !== 'tilt' || paused || mapOpen) return;
     if (typeof event.gamma !== 'number' || typeof event.beta !== 'number') return;
+    const rawOrientation = typeof screen.orientation?.angle === 'number'
+      ? screen.orientation.angle
+      : (typeof window.orientation === 'number' ? window.orientation : 0);
+    const orientation = ((rawOrientation % 360) + 360) % 360;
+    if (tiltOrientation !== null && tiltOrientation !== orientation) tiltCalibration = null;
+    tiltOrientation = orientation;
     if (!tiltCalibration) tiltCalibration = { gamma: event.gamma, beta: event.beta };
     const gamma = event.gamma - tiltCalibration.gamma;
     const beta = event.beta - tiltCalibration.beta;
-    const deadzone = 5;
-    const steer = Math.abs(gamma) > deadzone ? THREE.MathUtils.clamp(gamma / 30, -1, 1) : 0;
-    const pitch = Math.abs(beta) > deadzone ? THREE.MathUtils.clamp(beta / 30, -1, 1) : 0;
+    let horizontal = gamma;
+    let vertical = beta;
+    if (orientation === 90) {
+      horizontal = beta;
+      vertical = -gamma;
+    } else if (orientation === 180) {
+      horizontal = -gamma;
+      vertical = -beta;
+    } else if (orientation === 270) {
+      horizontal = -beta;
+      vertical = gamma;
+    }
+    const deadzone = 5 / controlSensitivity;
+    const steer = Math.abs(horizontal) > deadzone
+      ? THREE.MathUtils.clamp(horizontal * controlSensitivity / 30, -1, 1)
+      : 0;
+    const pitch = Math.abs(vertical) > deadzone
+      ? THREE.MathUtils.clamp(vertical * controlSensitivity / 30, -1, 1)
+      : 0;
     setControl('tilt', 'left', steer < 0);
     setControl('tilt', 'right', steer > 0);
     setControl('tilt', 'throttle', pitch > 0);
@@ -826,6 +901,7 @@ const start = (renderer) => {
   renderer.setAnimationLoop(() => {
     const frameDt = clock.getDelta();
     const dt = Math.min(frameDt, 0.05);
+    updateJoystickInput(frameDt);
     fpsFrames += 1;
     fpsElapsed += frameDt;
     if (fpsElapsed >= 0.5) {
@@ -873,12 +949,23 @@ const start = (renderer) => {
       const grabDirection = state.grab === 'Melon' || state.grab === 'Stalefish' ? -1 : 1;
       const grabTilt = state.airborne && state.grab ? grabDirection * 0.35 : 0;
       rider.rotation.z = THREE.MathUtils.lerp(rider.rotation.z, grabTilt, 0.15);
+      const grinding = Boolean(state.grinding) && currentMode === 'snowboard';
+      const trickLabels = grinding
+        ? ['Boardslide', 'Lipslide', '', '']
+        : ['Indy', 'Method', 'Melon', 'Stalefish'];
+      trickButtons.forEach((button, index) => {
+        const label = trickLabels[index] || '';
+        if (button.textContent !== label) button.textContent = label;
+        button.hidden = grinding && index > 1;
+      });
 
       cameraRig.update(state, dt, cameraBlend);
 
       gatesEl.textContent = world.gates.length ? `${state.gatesPassed}/${world.gates.length}` : '—';
       audio.update(state.speed, steerInput, !state.airborne && !state.grinding && state.stun <= 0);
-      if (state.lastTrick && state.lastTrick !== lastShownTrick) {
+      if (!state.lastTrick) {
+        lastShownTrick = null;
+      } else if (state.lastTrick !== lastShownTrick) {
         lastShownTrick = state.lastTrick;
         trickEl.textContent = state.lastTrick;
         trickEl.classList.add('is-visible');
