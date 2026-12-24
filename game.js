@@ -229,12 +229,17 @@ const start = (renderer) => {
 
     if (mode === 'ski') {
       for (const side of [-1, 1]) {
-        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.5, 4, 8), pantsMaterial);
-        leg.position.set(side * 0.14, 0.45, 0);
-        leg.rotation.x = 0.25;
-        rider.add(leg);
-        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.32), bootMaterial);
-        boot.position.set(side * 0.14, 0.12, 0.1);
+        const hipX = side * 0.13;
+        const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.32, 4, 8), pantsMaterial);
+        thigh.position.set(hipX, 0.68, 0.08);
+        thigh.rotation.x = 0.55;
+        rider.add(thigh);
+        const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.32, 4, 8), pantsMaterial);
+        shin.position.set(hipX, 0.32, 0.14);
+        shin.rotation.x = -0.25;
+        rider.add(shin);
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.34), bootMaterial);
+        boot.position.set(hipX, 0.1, 0.18);
         rider.add(boot);
       }
     } else {
@@ -252,60 +257,65 @@ const start = (renderer) => {
       board.position.y = 0.06;
       player.add(board);
       for (const zSide of [-1, 1]) {
-        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.5, 4, 8), pantsMaterial);
-        leg.position.set(0, 0.45, zSide * 0.22);
-        leg.rotation.x = zSide * 0.15;
-        rider.add(leg);
-        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.32), bootMaterial);
-        boot.position.set(0, 0.12, zSide * 0.22 + 0.08);
+        const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.32, 4, 8), pantsMaterial);
+        thigh.position.set(0, 0.68, zSide * 0.22 + 0.06);
+        thigh.rotation.x = zSide * 0.4;
+        rider.add(thigh);
+        const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.32, 4, 8), pantsMaterial);
+        shin.position.set(0, 0.32, zSide * 0.22 + 0.1);
+        shin.rotation.x = -zSide * 0.2;
+        rider.add(shin);
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.34), bootMaterial);
+        boot.position.set(0, 0.1, zSide * 0.22 + 0.14);
         rider.add(boot);
       }
     }
 
-    const jacket = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.5, 4, 8), jacketMaterial);
-    jacket.position.set(0, 1.1, mode === 'ski' ? 0.05 : 0);
-    jacket.rotation.x = mode === 'ski' ? 0.2 : 0.15;
+    const jacket = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.45, 4, 8), jacketMaterial);
+    jacket.position.set(0, 1.12, mode === 'ski' ? 0.12 : 0.04);
+    jacket.rotation.x = mode === 'ski' ? 0.35 : 0.25;
+    jacket.scale.set(1.12, 1, 0.85);
     rider.add(jacket);
 
     if (mode === 'ski') {
       for (const side of [-1, 1]) {
-        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.4, 4, 8), jacketMaterial);
-        arm.position.set(side * 0.36, 1.2, 0.12);
-        arm.rotation.x = 0.6;
-        arm.rotation.z = side * 0.25;
+        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.36, 4, 8), jacketMaterial);
+        arm.position.set(side * 0.32, 1.12, 0.24);
+        arm.rotation.x = 0.95;
+        arm.rotation.z = side * 0.15;
         rider.add(arm);
-        const glove = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), bootMaterial);
-        glove.position.set(side * 0.36, 0.95, 0.32);
+        const glove = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), bootMaterial);
+        glove.position.set(side * 0.3, 0.92, 0.44);
         rider.add(glove);
       }
     } else {
       for (const zSide of [-1, 1]) {
-        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.4, 4, 8), jacketMaterial);
-        arm.position.set(0.3, 1.2, zSide * 0.22);
-        arm.rotation.x = zSide * 0.5;
-        arm.rotation.z = -0.4;
+        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.36, 4, 8), jacketMaterial);
+        arm.position.set(0.28, 1.12, zSide * 0.24);
+        arm.rotation.x = zSide * 0.7;
+        arm.rotation.z = -0.5;
         rider.add(arm);
-        const glove = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), bootMaterial);
-        glove.position.set(0.34, 0.95, zSide * 0.32);
+        const glove = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), bootMaterial);
+        glove.position.set(0.36, 0.92, zSide * 0.36);
         rider.add(glove);
       }
       rider.rotation.y = 0.35;
     }
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), skinMaterial);
-    head.position.set(0, 1.62, mode === 'ski' ? 0.12 : 0.05);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), skinMaterial);
+    head.position.set(0, 1.6, mode === 'ski' ? 0.2 : 0.12);
     rider.add(head);
 
     const helmet = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.SphereGeometry(0.21, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6),
       helmetMaterial,
     );
-    helmet.position.set(0, 1.65, mode === 'ski' ? 0.1 : 0.03);
+    helmet.position.set(0, 1.63, mode === 'ski' ? 0.17 : 0.1);
     rider.add(helmet);
 
-    const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.13, 0.1), goggleMaterial);
-    goggles.position.set(0, 1.63, mode === 'ski' ? 0.28 : 0.22);
-    goggles.rotation.x = -0.15;
+    const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.1), goggleMaterial);
+    goggles.position.set(0, 1.61, mode === 'ski' ? 0.34 : 0.27);
+    goggles.rotation.x = -0.2;
     rider.add(goggles);
 
     if (mode === 'ski') {
