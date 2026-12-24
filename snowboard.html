@@ -71,6 +71,11 @@
       </div>
     </div>
 
+    <div class="joystick" data-joystick hidden aria-label="Steuer-Joystick">
+      <div class="joystick__knob" data-joystick-knob></div>
+    </div>
+    <p class="tilt-hint" data-tilt-hint hidden>Neutral halten · nach vorne neigen = Gas</p>
+
     <button class="touch-jump" type="button" data-input="jump" aria-label="Springen">↑</button>
 
     <div class="trick-toast" data-trick role="status"></div>
@@ -110,6 +115,15 @@
       </div>
       <div class="settings-panel">
         <h2>Settings</h2>
+        <label class="settings-select">
+          <span>Steuerung</span>
+          <select data-control-scheme>
+            <option value="buttons">Tasten &amp; Touch</option>
+            <option value="joystick">Joystick</option>
+            <option value="tilt">Neigung</option>
+          </select>
+        </label>
+        <p class="settings-hint" data-tilt-status hidden></p>
         <button class="button button--ghost" type="button" data-mute aria-label="Sound ein- oder ausschalten" aria-pressed="true">
           Sound: <span data-mute-label>An</span>
         </button>

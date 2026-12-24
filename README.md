@@ -25,7 +25,7 @@ Die Physik steckt in `physics.js`: Die Schwerkraft wirkt entlang der lokalen Han
 
 ### Pausemenü
 
-Das Menü bietet „Weiterfahren“, „Strecke neu starten“ und „Zurück zum Hauptmenü“ (mit Sicherheitsabfrage). Unter **Settings** kannst du Sound stummschalten und die FPS-Anzeige ein- oder ausschalten; die FPS-Einstellung wird lokal gespeichert. Während das Menü geöffnet ist, steht das Spiel vollständig still.
+Das Menü bietet „Weiterfahren“, „Strecke neu starten“ und „Zurück zum Hauptmenü“ (mit Sicherheitsabfrage). Unter **Settings** kannst du Sound stummschalten, die FPS-Anzeige ein- oder ausschalten und zwischen **Tasten & Touch**, **Joystick** und **Neigungssteuerung** wählen; die FPS- und Steuerungsauswahl wird lokal gespeichert. Während das Menü geöffnet ist, steht das Spiel vollständig still.
 
 ## Snowboard-Prototyp
 
