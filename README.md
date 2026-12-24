@@ -36,6 +36,7 @@ Der Snowboard-Prototyp liegt unter [snowboard.html](snowboard.html). Ski und Sno
 - Zwei Pisten: eine normale Abfahrt und eine Park-Piste mit Rampen, Rails und Felsen. Der Wechsel ist im Pause-Menü.
 - Ski und Snowboard lassen sich per `M` oder Pause-Menü wechseln.
 - Das Spiel unterstützt auch das Querformat (Landscape) auf dem Smartphone; der Schnee wird mit weicher Schattierung dargestellt.
+- Eine Minimap zeigt Piste, Bäume, Rampen, Rails und Tore mit deiner Position. Antippe sie oder drücke `Tab`, um die große Karte zu öffnen (das Spiel pausiert dabei).
 
 ## Lokal testen
 
