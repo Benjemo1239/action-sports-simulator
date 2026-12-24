@@ -28,12 +28,7 @@
         Menü
       </button>
       <div class="ski-hud__right">
-        <span class="mode-badge" data-mode-label>Snowboard</span>
         <span class="mode-badge" data-piste-label>Snowpark</span>
-        <button class="button button--ghost button--small" type="button" data-mute aria-label="Sound ein- oder ausschalten">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8v4h3l4 3V5L7 8H4Z" fill="currentColor"/><path d="M14 7c1.5 1.5 1.5 4.5 0 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          <span data-mute-label>Sound</span>
-        </button>
         <button class="button button--ghost button--small" type="button" data-camera aria-label="Kamera-Perspektive wechseln">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h3l1.5-2h5L14 7h3v9H3V7Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="10" cy="11" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
           <span data-camera-label>3. Person</span>
@@ -50,6 +45,10 @@
           <div>
             <strong data-time>0:00.0</strong>
             <span>Zeit</span>
+          </div>
+          <div data-fps-wrapper hidden>
+            <strong data-fps>–</strong>
+            <span>FPS</span>
           </div>
         </div>
       </div>
@@ -108,6 +107,15 @@
         <button class="button button--ghost" type="button" data-switch-piste>Piste wechseln</button>
         <button class="button button--ghost" type="button" data-restart-menu>Strecke neu starten</button>
         <button class="button button--ghost" type="button" data-home>Zurück zum Hauptmenü</button>
+      </div>
+      <div class="settings-panel">
+        <h2>Settings</h2>
+        <button class="button button--ghost" type="button" data-mute aria-label="Sound ein- oder ausschalten" aria-pressed="true">
+          Sound: <span data-mute-label>An</span>
+        </button>
+        <button class="button button--ghost" type="button" data-fps-toggle aria-pressed="false">
+          FPS anzeigen: <span data-fps-toggle-label>Aus</span>
+        </button>
       </div>
     </div>
 
