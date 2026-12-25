@@ -13,7 +13,7 @@ import { createCameraRig } from './camera.js';
 import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
 import { createAudio } from './audio.js';
 import { createMinimap } from './minimap.js';
-import { createModelInstance, fitModelToHeight, loadModelAssets, prepareRiderModel } from './models.js';
+import { attachRiderHeadEquipment, createModelInstance, fitModelToHeight, loadModelAssets, poseRiderModel, prepareRiderModel } from './models.js';
 
 const MODE_TUNING = {
   ski: {},
@@ -548,7 +548,7 @@ const start = (renderer, assets = {}) => {
           const ski = createModelInstance(assets.ski, {
             rotation: [Math.PI / 2, 0, 0],
             dimensions: [0.16, 0.25, 2.1],
-            position: [side * 0.18, 0.08, 0.35],
+            position: [side * 0.18, 0.08, 0.05],
           });
           player.add(ski);
         }
@@ -568,32 +568,36 @@ const start = (renderer, assets = {}) => {
       }
     }
 
+    const headEquipment = [];
     if (playerModel) {
       rider.clear();
-      rider.rotation.y = mode === 'snowboard' ? 0.35 : 0;
+      rider.rotation.y = mode === 'snowboard' ? Math.PI / 2 : 0;
+      if (playerModel.parent) playerModel.parent.remove(playerModel);
       if (!playerModel.userData.modelFit) {
         fitModelToHeight(playerModel, 1.75);
         playerModel.userData.modelFit = true;
       }
+      poseRiderModel(playerModel, mode);
       prepareRiderModel(playerModel, mode);
       rider.add(playerModel);
       if (assets.helmet) {
-        rider.add(createModelInstance(assets.helmet, {
-          target: { axis: 'y', value: 0.38 },
-          position: [0, 1.58, 0.08],
-        }));
+        const instance = createModelInstance(assets.helmet, {
+          target: { axis: 'y', value: 0.32 },
+        });
+        rider.add(instance);
+        headEquipment.push({ instance, offset: [0, 0.13, -0.02] });
       }
       if (assets.goggles) {
-        rider.add(createModelInstance(assets.goggles, {
-          target: { axis: 'x', value: 0.34 },
-          position: [0, 1.53, 0.18],
-        }));
+        const instance = createModelInstance(assets.goggles, {
+          dimensions: [0.32, 0.14, 0.2],
+        });
+        rider.add(instance);
+        headEquipment.push({ instance, offset: [0, 0.11, 0.12] });
       }
       if (mode === 'ski' && assets.poles) {
         rider.add(createModelInstance(assets.poles, {
-          rotation: [0.15, 0, 0],
-          target: { axis: 'y', value: 1.35 },
-          position: [0, 0.68, 0.12],
+          dimensions: [0.65, 1.25, 0.25],
+          position: [0, 0.625, 0.18],
         }));
       }
     }
@@ -604,6 +608,11 @@ const start = (renderer, assets = {}) => {
       if (child.isMesh) child.castShadow = true;
     });
     scene.add(player);
+    player.updateMatrixWorld(true);
+    if (playerModel && headEquipment.length) {
+      attachRiderHeadEquipment(rider, playerModel, headEquipment);
+      player.updateMatrixWorld(true);
+    }
   };
 
   buildPlayer(currentMode);

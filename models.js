@@ -91,6 +91,86 @@ export const fitModelToHeight = (model, height) => {
   setShadows(model);
 };
 
+const WORLD_X = new THREE.Vector3(1, 0, 0);
+const WORLD_Z = new THREE.Vector3(0, 0, 1);
+
+const rotateBoneWorld = (model, name, axis, angle) => {
+  const bone = model.getObjectByName(name);
+  if (!bone) return;
+  model.updateMatrixWorld(true);
+  const parentQuaternion = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+  const worldQuaternion = bone.getWorldQuaternion(new THREE.Quaternion());
+  const delta = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+  bone.quaternion.copy(parentQuaternion.invert().multiply(delta.multiply(worldQuaternion)));
+  model.updateMatrixWorld(true);
+};
+
+export const poseRiderModel = (model, mode) => {
+  const oldHeadEquipment = [];
+  model.traverse((child) => {
+    if (child.userData.riderHeadEquipment) oldHeadEquipment.push(child);
+  });
+  for (const instance of oldHeadEquipment) instance.removeFromParent();
+  if (!model.userData.riderBindPose) {
+    const bindPose = {};
+    model.traverse((child) => {
+      if (child.isBone) bindPose[child.name] = child.quaternion.clone();
+    });
+    model.userData.riderBindPose = bindPose;
+  }
+  if (!model.userData.riderBasePosition) {
+    model.userData.riderBasePosition = model.position.clone();
+  } else {
+    model.position.copy(model.userData.riderBasePosition);
+  }
+  for (const [name, quaternion] of Object.entries(model.userData.riderBindPose)) {
+    const bone = model.getObjectByName(name);
+    if (bone) bone.quaternion.copy(quaternion);
+  }
+  model.updateMatrixWorld(true);
+
+  const ski = mode === 'ski';
+  const armDrop = ski ? 1.05 : 0.55;
+  const armForward = ski ? 0.35 : 0.2;
+  const elbowBend = ski ? 0.65 : 0.4;
+  for (const [side, sign] of [['L', -1], ['R', 1]]) {
+    rotateBoneWorld(model, `UpperArm${side}`, WORLD_Z, sign * armDrop);
+    rotateBoneWorld(model, `UpperArm${side}`, WORLD_X, -armForward);
+    rotateBoneWorld(model, `LowerArm${side}`, WORLD_X, -elbowBend);
+    rotateBoneWorld(model, `UpperLeg${side}`, WORLD_X, ski ? -0.22 : -0.12);
+    rotateBoneWorld(model, `LowerLeg${side}`, WORLD_X, ski ? 0.42 : 0.25);
+  }
+  model.updateMatrixWorld(true);
+
+  const footL = model.getObjectByName('FootL');
+  const footR = model.getObjectByName('FootR');
+  if (footL && footR) {
+    const footY = Math.min(
+      footL.getWorldPosition(new THREE.Vector3()).y,
+      footR.getWorldPosition(new THREE.Vector3()).y,
+    );
+    model.position.y += 0.025 - footY;
+    model.updateMatrixWorld(true);
+  }
+};
+
+export const attachRiderHeadEquipment = (rider, model, equipment) => {
+  const head = model.getObjectByName('Head');
+  if (!head || !equipment.length) return;
+  rider.updateMatrixWorld(true);
+  const headPosition = rider.worldToLocal(head.getWorldPosition(new THREE.Vector3()));
+  const riderQuaternion = rider.getWorldQuaternion(new THREE.Quaternion());
+  const headQuaternion = riderQuaternion.invert().multiply(head.getWorldQuaternion(new THREE.Quaternion()));
+  for (const { instance, offset, rotation = [0, 0, 0] } of equipment) {
+    instance.userData.riderHeadEquipment = true;
+    instance.position.copy(headPosition).add(new THREE.Vector3(...offset));
+    instance.quaternion.copy(headQuaternion).multiply(
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)),
+    );
+    rider.updateMatrixWorld(true);
+    head.attach(instance);
+  }
+};
 export const prepareRiderModel = (model, mode) => {
   model.traverse((child) => {
     if (!child.isMesh) return;
