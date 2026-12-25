@@ -11,6 +11,16 @@ Fahrer (`rider.glb`), Snow-Trees, Felsen und Flagge stammen aus Quaternius-Packs
 - Modular Platformer: https://quaternius.com/packs/modularplatformer.html
 - Modell mirror mit Lizenzübersicht: https://github.com/trebeljahr/quaternius-showcase/blob/main/LICENSES.md
 
+## Komplette Sportcharaktere
+
+Die kompletten, detailierten Sportcharaktere `skier-character.glb` und `snowboarder-character.glb` stammen aus der CC0-Sammlung **Free Generic characters, robots and creatures 3D Models** von mint.gg:
+
+- https://mint.gg/free-3d-models/skier-character
+- https://mint.gg/free-3d-models/snowboarder-character
+- https://github.com/mintdotgg/free-3d-models/blob/main/categories/characters.md
+
+Sie enthalten bereits Pose, Helm, Goggles und Sportgeräte und werden für Größe und Integration im Spiel angepasst.
+
 ## Mint.gg Sports Models
 
 Downhill-Ski, Snowboard, Ski-Helm, Ski-Goggles und Skistöcke stammen aus der CC0-Sammlung **Free Sports equipment 3D Models** von mint.gg:

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 const MODEL_PATHS = {
   rider: './assets/rider.glb',
+  skierCharacter: './assets/skier-character.glb',
+  snowboarderCharacter: './assets/snowboarder-character.glb',
   treePine: './assets/tree-pine-snow.glb',
   treeBirch: './assets/tree-birch-snow.glb',
   rock: './assets/rock-snow.glb',
