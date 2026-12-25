@@ -13,7 +13,7 @@ import { createCameraRig } from './camera.js';
 import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
 import { createAudio } from './audio.js';
 import { createMinimap } from './minimap.js';
-import { attachRiderHeadEquipment, createModelInstance, fitModelToHeight, loadModelAssets, poseRiderModel, prepareRiderModel } from './models.js';
+import { attachRiderHeadEquipment, createModelInstance, createRiderAnimation, fitModelToHeight, loadModelAssets, poseRiderModel, prepareRiderModel } from './models.js';
 
 const MODE_TUNING = {
   ski: {},
@@ -421,6 +421,8 @@ const start = (renderer, assets = {}) => {
   let equipmentOverlay = null;
   let playerModel = assets.rider?.scene || null;
   let playerMixer = null;
+  let updateRiderAnimation = null;
+  let riderAnimationTime = 0;
   if (playerModel && assets.rider.animations?.length) {
     playerMixer = new THREE.AnimationMixer(playerModel);
     playerMixer.clipAction(assets.rider.animations[0]).play();
@@ -487,13 +489,16 @@ const start = (renderer, assets = {}) => {
     player = new THREE.Group();
     rider = new THREE.Group();
     equipmentOverlay = null;
+    updateRiderAnimation = null;
 
     const completeModel = mode === 'ski' ? assets.skierCharacter : assets.snowboarderCharacter;
     if (completeModel) {
-      rider.add(createModelInstance(completeModel, {
+      const completeInstance = createModelInstance(completeModel, {
         target: { axis: 'y', value: 1.8 },
         anchor: 'bottom',
-      }));
+      });
+      rider.add(completeInstance);
+      updateRiderAnimation = createRiderAnimation(completeInstance);
       equipmentOverlay = new THREE.Group();
       buildEquipment(mode, equipmentOverlay);
       player.add(equipmentOverlay);
@@ -761,16 +766,25 @@ const start = (renderer, assets = {}) => {
     joystick: new Set(),
     tilt: new Set(),
   };
+  const inputPointers = new Map();
+  const trickBuffers = new Map();
   const updateInput = () => {
+    const now = performance.now();
+    for (const [name, expires] of trickBuffers) {
+      if (expires <= now) trickBuffers.delete(name);
+    }
     for (const name of ['throttle', 'brake', 'left', 'right', 'jump', 'grab1', 'grab2', 'grab3', 'grab4']) {
-      input[name] = Object.values(controlSources).some((source) => source.has(name));
+      const buffered = name.startsWith('grab') && (trickBuffers.get(name) || 0) > now;
+      input[name] = buffered || Object.values(controlSources).some((source) => source.has(name));
     }
   };
   const setControl = (source, name, value) => {
     const controls = controlSources[source];
     if (!controls) return;
-    if (value) controls.add(name);
-    else controls.delete(name);
+    if (value) {
+      controls.add(name);
+      if (name.startsWith('grab')) trickBuffers.set(name, performance.now() + 400);
+    } else controls.delete(name);
     updateInput();
   };
 
@@ -792,8 +806,13 @@ const start = (renderer, assets = {}) => {
 
   const clearInput = () => {
     Object.values(controlSources).forEach((source) => source.clear());
+    inputPointers.clear();
+    trickBuffers.clear();
     updateInput();
-    document.querySelectorAll('[data-input].is-active').forEach((button) => button.classList.remove('is-active'));
+    document.querySelectorAll('[data-input]').forEach((button) => {
+      button.classList.remove('is-active');
+      button.setAttribute('aria-pressed', 'false');
+    });
     joystickPointer = null;
     joystickTarget.x = 0;
     joystickTarget.y = 0;
@@ -918,18 +937,25 @@ const start = (renderer, assets = {}) => {
 
   document.querySelectorAll('[data-input]').forEach((button) => {
     const name = button.dataset.input;
+    button.setAttribute('aria-pressed', 'false');
     button.addEventListener('pointerdown', (event) => {
       event.preventDefault();
-      if (paused) return;
+      if (paused || mapOpen || inputPointers.has(name)) return;
+      inputPointers.set(name, event.pointerId);
       button.setPointerCapture(event.pointerId);
       setControl('touch', name, true);
       button.classList.add('is-active');
+      button.setAttribute('aria-pressed', 'true');
     });
+    const release = (event) => {
+      if (inputPointers.get(name) !== event.pointerId) return;
+      inputPointers.delete(name);
+      setControl('touch', name, false);
+      button.classList.remove('is-active');
+      button.setAttribute('aria-pressed', 'false');
+    };
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      button.addEventListener(type, () => {
-        setControl('touch', name, false);
-        button.classList.remove('is-active');
-      });
+      button.addEventListener(type, release);
     }
   });
 
@@ -1029,6 +1055,7 @@ const start = (renderer, assets = {}) => {
     const frameDt = clock.getDelta();
     const dt = Math.min(frameDt, 0.05);
     updateJoystickInput(frameDt);
+    updateInput();
     fpsFrames += 1;
     fpsElapsed += frameDt;
     if (fpsElapsed >= 0.5) {
@@ -1044,6 +1071,11 @@ const start = (renderer, assets = {}) => {
 
       stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails, MODE_TUNING[currentMode]);
       if (playerMixer) playerMixer.update(dt);
+      riderAnimationTime += dt;
+      const riderSpeed = THREE.MathUtils.clamp(Math.abs(state.speed) / 24, 0, 1);
+      if (updateRiderAnimation) updateRiderAnimation(riderAnimationTime, riderSpeed);
+      rider.rotation.x = THREE.MathUtils.lerp(rider.rotation.x, state.airborne ? 0 : riderSpeed * 0.08, 0.08);
+      rider.position.y = Math.sin(riderAnimationTime * 9) * 0.012 * riderSpeed;
 
       if (state.finished) {
         finishTimeEl.textContent = formatTime(state.time);

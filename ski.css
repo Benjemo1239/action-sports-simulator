@@ -443,6 +443,8 @@
   font-size: 0.72rem;
   pointer-events: auto;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .trick-controls button.is-active {
@@ -476,6 +478,19 @@
     display: flex;
   }
 
+  .trick-controls {
+    bottom: 190px;
+    width: min(300px, calc(100vw - 32px));
+    grid-template-columns: repeat(2, minmax(76px, 1fr));
+  }
+
+  .trick-controls button {
+    min-width: 76px;
+    min-height: 48px;
+    padding: 10px 12px;
+    font-size: 0.8rem;
+  }
+
   body[data-control-scheme="joystick"] .touch-controls__group:first-child,
   body[data-control-scheme="tilt"] .touch-controls__group:first-child {
     display: none;
@@ -493,6 +508,12 @@
 @media (max-height: 600px) {
   .ski-overlay {
     place-content: start center;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  .trick-controls {
+    bottom: 148px;
   }
 }
 
