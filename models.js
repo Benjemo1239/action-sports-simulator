@@ -173,6 +173,46 @@ export const attachRiderHeadEquipment = (rider, model, equipment) => {
     head.attach(instance);
   }
 };
+export const createRiderAnimation = (model) => {
+  const entries = [];
+  model.traverse((child) => {
+    if (!child.isMesh) return;
+    const materialIsArray = Array.isArray(child.material);
+    const materials = (materialIsArray ? child.material : [child.material]).filter(Boolean).map((material) => {
+      const cloned = material.clone();
+      const uniforms = {
+        time: { value: 0 },
+        speed: { value: 0 },
+      };
+      const previousCompile = cloned.onBeforeCompile;
+      cloned.onBeforeCompile = (shader, renderer) => {
+        if (previousCompile) previousCompile.call(cloned, shader, renderer);
+        shader.uniforms.uRiderTime = uniforms.time;
+        shader.uniforms.uRiderSpeed = uniforms.speed;
+        shader.vertexShader = `uniform float uRiderTime;\nuniform float uRiderSpeed;\n${shader.vertexShader}`;
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float riderClothMask = smoothstep(-0.15, 0.15, position.y) * (1.0 - smoothstep(0.45, 0.72, position.y));
+          float riderFlutter = sin(position.y * 28.0 + position.x * 17.0 + uRiderTime * 14.0) * 0.018 * uRiderSpeed * riderClothMask;
+          transformed.x += riderFlutter;
+          transformed.z += riderFlutter * 0.65;`,
+        );
+      };
+      cloned.customProgramCacheKey = () => 'rider-cloth-flutter-v1';
+      cloned.needsUpdate = true;
+      entries.push({ uniforms });
+      return cloned;
+    });
+    child.material = materialIsArray ? materials : materials[0];
+  });
+  return (time, speed) => {
+    for (const { uniforms } of entries) {
+      uniforms.time.value = time;
+      uniforms.speed.value = speed;
+    }
+  };
+};
 export const prepareRiderModel = (model, mode) => {
   model.traverse((child) => {
     if (!child.isMesh) return;
