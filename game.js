@@ -13,6 +13,7 @@ import { createCameraRig } from './camera.js';
 import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
 import { createAudio } from './audio.js';
 import { createMinimap } from './minimap.js';
+import { createModelInstance, fitModelToHeight, loadModelAssets, prepareRiderModel } from './models.js';
 
 const MODE_TUNING = {
   ski: {},
@@ -90,43 +91,6 @@ const createRampGeometry = (ramp) => {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
-};
-
-const colorizeRiderModel = (model, mode) => {
-  const jacket = new THREE.Color(mode === 'ski' ? '#ff7a59' : '#2bd9c7');
-  const skin = new THREE.Color('#e8b48c');
-  const pants = new THREE.Color('#1a2433');
-  const boots = new THREE.Color('#131923');
-  model.traverse((child) => {
-    if (!child.isMesh || !child.geometry?.attributes?.position) return;
-    const positions = child.geometry.attributes.position;
-    let colorAttribute = child.geometry.getAttribute('color');
-    if (!colorAttribute) {
-      colorAttribute = new THREE.BufferAttribute(new Float32Array(positions.count * 3), 3);
-      child.geometry.setAttribute('color', colorAttribute);
-    }
-    for (let i = 0; i < positions.count; i += 1) {
-      const height = positions.getZ(i);
-      const color = height > 1.18 ? skin : height > 0.68 ? jacket : height > 0.16 ? pants : boots;
-      colorAttribute.setXYZ(i, color.r, color.g, color.b);
-    }
-    colorAttribute.needsUpdate = true;
-    if (!child.userData.riderColorized) {
-      const materialIsArray = Array.isArray(child.material);
-      const materials = (materialIsArray ? child.material : [child.material]).filter(Boolean);
-      const coloredMaterials = materials.map((material) => {
-        const colored = material.clone();
-        colored.vertexColors = true;
-        if (colored.color) colored.color.set('#ffffff');
-        colored.roughness = 0.75;
-        return colored;
-      });
-      child.material = materialIsArray ? coloredMaterials : coloredMaterials[0];
-      child.userData.riderColorized = true;
-    }
-    child.castShadow = true;
-    child.receiveShadow = true;
-  });
 };
 
 const container = document.querySelector('#scene');
@@ -316,7 +280,7 @@ const showError = (message) => {
   errorEl.hidden = false;
 };
 
-const start = (renderer) => {
+const start = (renderer, assets = {}) => {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -379,20 +343,31 @@ const start = (renderer) => {
   const crownGeometry = new THREE.ConeGeometry(1.5, 4.2, 7);
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#3a2f28', roughness: 1 });
   const crownMaterial = new THREE.MeshStandardMaterial({ color: '#1d3a34', roughness: 1, flatShading: true });
-  for (const { x, z, scale } of baseWorld.trees) {
-    const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
-    trunk.position.y = 0.7 * scale;
-    trunk.castShadow = true;
-    const crown = new THREE.Mesh(crownGeometry, crownMaterial);
-    crown.position.y = (1.4 + 2.1) * scale;
-    crown.castShadow = true;
-    tree.add(trunk, crown);
-    tree.scale.setScalar(scale);
-    tree.position.set(x, terrainHeight(x, z), z);
+  const treeAssets = [assets.treePine, assets.treeBirch].filter(Boolean);
+  baseWorld.trees.forEach(({ x, z, scale }, index) => {
+    let tree;
+    if (treeAssets.length) {
+      tree = createModelInstance(treeAssets[index % treeAssets.length], {
+        rotation: [0, index * 1.7, 0],
+        target: { axis: 'y', value: 4.2 * scale },
+        position: [x, terrainHeight(x, z), z],
+        anchor: 'bottom',
+      });
+    } else {
+      tree = new THREE.Group();
+      const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+      trunk.position.y = 0.7 * scale;
+      trunk.castShadow = true;
+      const crown = new THREE.Mesh(crownGeometry, crownMaterial);
+      crown.position.y = (1.4 + 2.1) * scale;
+      crown.castShadow = true;
+      tree.add(trunk, crown);
+      tree.scale.setScalar(scale);
+      tree.position.set(x, terrainHeight(x, z), z);
+    }
     scene.add(tree);
     obstacles.push({ x, z, radius: 0.6 * scale });
-  }
+  });
 
   const gatePostGeometry = new THREE.CylinderGeometry(0.1, 0.1, 3, 8);
   const gatePostMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.6 });
@@ -420,9 +395,17 @@ const start = (renderer) => {
   const poleGeometry = new THREE.CylinderGeometry(0.18, 0.18, 5, 8);
   const poleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.6 });
   for (const side of [-1, 1]) {
-    const pole = new THREE.Mesh(poleGeometry, poleMaterial);
-    pole.position.set(side * 6, 2.5, 0);
-    gate.add(pole);
+    if (assets.flag) {
+      gate.add(createModelInstance(assets.flag, {
+        target: { axis: 'y', value: 5 },
+        position: [side * 6, 0, 0],
+        anchor: 'bottom',
+      }));
+    } else {
+      const pole = new THREE.Mesh(poleGeometry, poleMaterial);
+      pole.position.set(side * 6, 2.5, 0);
+      gate.add(pole);
+    }
   }
   const banner = new THREE.Mesh(
     new THREE.BoxGeometry(12.6, 1.1, 0.25),
@@ -435,8 +418,12 @@ const start = (renderer) => {
 
   let player;
   let rider;
-  let playerModel = null;
+  let playerModel = assets.rider?.scene || null;
   let playerMixer = null;
+  if (playerModel && assets.rider.animations?.length) {
+    playerMixer = new THREE.AnimationMixer(playerModel);
+    playerMixer.clipAction(assets.rider.animations[0]).play();
+  }
 
   const pantsMaterial = new THREE.MeshStandardMaterial({ color: '#1a2433', roughness: 0.8 });
   const skinMaterial = new THREE.MeshStandardMaterial({ color: '#e8b48c', roughness: 0.6 });
@@ -471,19 +458,28 @@ const start = (renderer) => {
         rider.add(boot);
       }
     } else {
-      const boardMaterial = new THREE.MeshStandardMaterial({ color: '#8e6bff', roughness: 0.5 });
-      const board = new THREE.Group();
-      const boardMain = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 1.4), boardMaterial);
-      boardMain.position.z = 0.1;
-      board.add(boardMain);
-      for (const end of [-1, 1]) {
-        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.4), boardMaterial);
-        tip.position.set(0, 0.09, 0.1 + end * 0.85);
-        tip.rotation.x = -end * 0.4;
-        board.add(tip);
+      if (assets.snowboard) {
+        const board = createModelInstance(assets.snowboard, {
+          rotation: [0, Math.PI / 2, 0],
+          dimensions: [0.38, 0.25, 1.5],
+          position: [0, 0.08, 0.1],
+        });
+        player.add(board);
+      } else {
+        const boardMaterial = new THREE.MeshStandardMaterial({ color: '#8e6bff', roughness: 0.5 });
+        const board = new THREE.Group();
+        const boardMain = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 1.4), boardMaterial);
+        boardMain.position.z = 0.1;
+        board.add(boardMain);
+        for (const end of [-1, 1]) {
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.4), boardMaterial);
+          tip.position.set(0, 0.09, 0.1 + end * 0.85);
+          tip.rotation.x = -end * 0.4;
+          board.add(tip);
+        }
+        board.position.y = 0.06;
+        player.add(board);
       }
-      board.position.y = 0.06;
-      player.add(board);
       for (const zSide of [-1, 1]) {
         const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.32, 4, 8), pantsMaterial);
         thigh.position.set(0, 0.68, zSide * 0.22 + 0.06);
@@ -547,33 +543,59 @@ const start = (renderer) => {
     rider.add(goggles);
 
     if (mode === 'ski') {
-      const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
-      for (const side of [-1, 1]) {
-        const ski = new THREE.Group();
-        const skiMain = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 2.1), skiMaterial);
-        skiMain.position.z = 0.1;
-        const skiTip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.55), skiMaterial);
-        skiTip.position.set(0, 0.11, 1.32);
-        skiTip.rotation.x = -0.45;
-        ski.add(skiMain, skiTip);
-        ski.position.set(side * 0.18, 0.06, 0.35);
-        player.add(ski);
+      if (assets.ski) {
+        for (const side of [-1, 1]) {
+          const ski = createModelInstance(assets.ski, {
+            rotation: [Math.PI / 2, 0, 0],
+            dimensions: [0.16, 0.25, 2.1],
+            position: [side * 0.18, 0.08, 0.35],
+          });
+          player.add(ski);
+        }
+      } else {
+        const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
+        for (const side of [-1, 1]) {
+          const ski = new THREE.Group();
+          const skiMain = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 2.1), skiMaterial);
+          skiMain.position.z = 0.1;
+          const skiTip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.55), skiMaterial);
+          skiTip.position.set(0, 0.11, 1.32);
+          skiTip.rotation.x = -0.45;
+          ski.add(skiMain, skiTip);
+          ski.position.set(side * 0.18, 0.06, 0.35);
+          player.add(ski);
+        }
       }
     }
 
     if (playerModel) {
       rider.clear();
       rider.rotation.y = mode === 'snowboard' ? 0.35 : 0;
-      playerModel.position.set(0, 0, 0);
-      playerModel.rotation.set(0, 0, 0);
-      playerModel.scale.setScalar(1.15);
-      colorizeRiderModel(playerModel, mode);
+      if (!playerModel.userData.modelFit) {
+        fitModelToHeight(playerModel, 1.75);
+        playerModel.userData.modelFit = true;
+      }
+      prepareRiderModel(playerModel, mode);
       rider.add(playerModel);
-      helmet.position.set(0, 1.52, 0.08);
-      helmet.scale.setScalar(0.9);
-      goggles.position.set(0, 1.49, 0.22);
-      goggles.scale.setScalar(0.9);
-      rider.add(helmet, goggles);
+      if (assets.helmet) {
+        rider.add(createModelInstance(assets.helmet, {
+          target: { axis: 'y', value: 0.38 },
+          position: [0, 1.58, 0.08],
+        }));
+      }
+      if (assets.goggles) {
+        rider.add(createModelInstance(assets.goggles, {
+          target: { axis: 'x', value: 0.34 },
+          position: [0, 1.53, 0.18],
+        }));
+      }
+      if (mode === 'ski' && assets.poles) {
+        rider.add(createModelInstance(assets.poles, {
+          rotation: [0.15, 0, 0],
+          target: { axis: 'y', value: 1.35 },
+          position: [0, 0.68, 0.12],
+        }));
+      }
     }
 
     player.add(rider);
@@ -586,24 +608,11 @@ const start = (renderer) => {
 
   buildPlayer(currentMode);
 
-  const loadPlayerModel = async () => {
-    try {
-      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-      const gltf = await new GLTFLoader().loadAsync('./assets/rigged-figure.glb');
-      playerModel = gltf.scene;
-      if (gltf.animations.length) {
-        playerMixer = new THREE.AnimationMixer(playerModel);
-        playerMixer.clipAction(gltf.animations[0]).play();
-      }
-      buildPlayer(currentMode);
-    } catch {}
-  };
-  loadPlayerModel();
-
   const rampMaterial = new THREE.MeshStandardMaterial({ color: '#f0f6fb', roughness: 0.9, side: THREE.DoubleSide });
   const railMaterial = new THREE.MeshStandardMaterial({ color: '#e84a1a', roughness: 0.4, metalness: 0.3 });
   const rockMaterial = new THREE.MeshStandardMaterial({ color: '#6b7683', roughness: 1, flatShading: true });
   const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
+  const rockAssets = [assets.rock, assets.rock2].filter(Boolean);
 
   let pisteGroup = new THREE.Group();
   scene.add(pisteGroup);
@@ -618,22 +627,41 @@ const start = (renderer) => {
     pisteGroup = new THREE.Group();
     scene.add(pisteGroup);
 
-    for (const { x, z, scale } of world.rocks) {
-      const rock = new THREE.Mesh(rockGeometry, rockMaterial);
-      rock.scale.set(scale, scale * 0.7, scale);
-      rock.position.set(x, terrainHeight(x, z) + scale * 0.3, z);
-      rock.rotation.set(Math.random(), Math.random(), Math.random());
-      rock.castShadow = true;
+    world.rocks.forEach(({ x, z, scale }, index) => {
+      let rock;
+      if (rockAssets.length) {
+        rock = createModelInstance(rockAssets[index % rockAssets.length], {
+          rotation: [0, index * 2.3, 0],
+          target: { axis: 'y', value: 1.4 * scale },
+          position: [x, terrainHeight(x, z), z],
+          anchor: 'bottom',
+        });
+      } else {
+        rock = new THREE.Mesh(rockGeometry, rockMaterial);
+        rock.scale.set(scale, scale * 0.7, scale);
+        rock.position.set(x, terrainHeight(x, z) + scale * 0.3, z);
+        rock.rotation.set(Math.random(), Math.random(), Math.random());
+        rock.castShadow = true;
+      }
       pisteGroup.add(rock);
       obstacles.push({ x, z, radius: scale * 0.9 });
-    }
+    });
 
     for (const gate of world.gates) {
       const group = new THREE.Group();
       for (const side of [-1, 1]) {
-        const post = new THREE.Mesh(gatePostGeometry, gatePostMaterial);
-        post.position.set(side * gate.halfWidth, 1.5, 0);
-        group.add(post);
+        if (assets.flag) {
+          const flag = createModelInstance(assets.flag, {
+            target: { axis: 'y', value: 3 },
+            position: [side * gate.halfWidth, 0, 0],
+            anchor: 'bottom',
+          });
+          group.add(flag);
+        } else {
+          const post = new THREE.Mesh(gatePostGeometry, gatePostMaterial);
+          post.position.set(side * gate.halfWidth, 1.5, 0);
+          group.add(post);
+        }
         obstacles.push({ x: gate.x + side * gate.halfWidth, z: gate.z, radius: 0.25 });
       }
       const bar = new THREE.Mesh(new THREE.BoxGeometry(gate.halfWidth * 2 + 0.4, 0.25, 0.15), gateBarMaterial);
@@ -1064,7 +1092,9 @@ try {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   container.appendChild(renderer.domElement);
-  start(renderer);
+  loadModelAssets()
+    .then((assets) => start(renderer, assets))
+    .catch((error) => showError(error instanceof Error ? error.message : 'Das Spiel konnte nicht gestartet werden.'));
 } catch (error) {
   showError(error instanceof Error ? error.message : 'WebGL konnte nicht initialisiert werden.');
 }
