@@ -418,6 +418,7 @@ const start = (renderer, assets = {}) => {
 
   let player;
   let rider;
+  let equipmentOverlay = null;
   let playerModel = assets.rider?.scene || null;
   let playerMixer = null;
   if (playerModel && assets.rider.animations?.length) {
@@ -431,11 +432,80 @@ const start = (renderer, assets = {}) => {
   const goggleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.2, metalness: 0.4 });
   const bootMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
 
+  const buildEquipment = (mode, target) => {
+    if (mode === 'snowboard') {
+      if (assets.snowboard) {
+        target.add(createModelInstance(assets.snowboard, {
+          rotation: [0, Math.PI / 2, 0],
+          dimensions: [0.38, 0.25, 1.5],
+          position: [0, 0.08, 0.1],
+        }));
+      } else {
+        const boardMaterial = new THREE.MeshStandardMaterial({ color: '#8e6bff', roughness: 0.5 });
+        const board = new THREE.Group();
+        const boardMain = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 1.4), boardMaterial);
+        boardMain.position.z = 0.1;
+        board.add(boardMain);
+        for (const end of [-1, 1]) {
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.4), boardMaterial);
+          tip.position.set(0, 0.09, 0.1 + end * 0.85);
+          tip.rotation.x = -end * 0.4;
+          board.add(tip);
+        }
+        board.position.y = 0.06;
+        target.add(board);
+      }
+      return;
+    }
+    if (assets.ski) {
+      for (const side of [-1, 1]) {
+        target.add(createModelInstance(assets.ski, {
+          rotation: [Math.PI / 2, 0, 0],
+          dimensions: [0.16, 0.25, 2.1],
+          position: [side * 0.18, 0.08, 0.05],
+        }));
+      }
+    } else {
+      const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
+      for (const side of [-1, 1]) {
+        const ski = new THREE.Group();
+        const skiMain = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 2.1), skiMaterial);
+        skiMain.position.z = 0.1;
+        const skiTip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.55), skiMaterial);
+        skiTip.position.set(0, 0.11, 1.32);
+        skiTip.rotation.x = -0.45;
+        ski.add(skiMain, skiTip);
+        ski.position.set(side * 0.18, 0.06, 0.35);
+        target.add(ski);
+      }
+    }
+  };
+
   const buildPlayer = (mode) => {
     if (trickControlsEl) trickControlsEl.hidden = mode !== 'snowboard';
     if (player) scene.remove(player);
     player = new THREE.Group();
     rider = new THREE.Group();
+    equipmentOverlay = null;
+
+    const completeModel = mode === 'ski' ? assets.skierCharacter : assets.snowboarderCharacter;
+    if (completeModel) {
+      rider.add(createModelInstance(completeModel, {
+        target: { axis: 'y', value: 1.8 },
+        anchor: 'bottom',
+      }));
+      equipmentOverlay = new THREE.Group();
+      buildEquipment(mode, equipmentOverlay);
+      player.add(equipmentOverlay);
+      player.add(rider);
+      player.rotation.order = 'YXZ';
+      player.traverse((child) => {
+        if (child.isMesh) child.castShadow = true;
+      });
+      scene.add(player);
+      return;
+    }
+    buildEquipment(mode, player);
 
     const jacketMaterial = new THREE.MeshStandardMaterial({
       color: mode === 'ski' ? '#ff7a59' : '#2bd9c7',
@@ -458,28 +528,6 @@ const start = (renderer, assets = {}) => {
         rider.add(boot);
       }
     } else {
-      if (assets.snowboard) {
-        const board = createModelInstance(assets.snowboard, {
-          rotation: [0, Math.PI / 2, 0],
-          dimensions: [0.38, 0.25, 1.5],
-          position: [0, 0.08, 0.1],
-        });
-        player.add(board);
-      } else {
-        const boardMaterial = new THREE.MeshStandardMaterial({ color: '#8e6bff', roughness: 0.5 });
-        const board = new THREE.Group();
-        const boardMain = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 1.4), boardMaterial);
-        boardMain.position.z = 0.1;
-        board.add(boardMain);
-        for (const end of [-1, 1]) {
-          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.4), boardMaterial);
-          tip.position.set(0, 0.09, 0.1 + end * 0.85);
-          tip.rotation.x = -end * 0.4;
-          board.add(tip);
-        }
-        board.position.y = 0.06;
-        player.add(board);
-      }
       for (const zSide of [-1, 1]) {
         const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.32, 4, 8), pantsMaterial);
         thigh.position.set(0, 0.68, zSide * 0.22 + 0.06);
@@ -541,32 +589,6 @@ const start = (renderer, assets = {}) => {
     goggles.position.set(0, 1.61, mode === 'ski' ? 0.34 : 0.27);
     goggles.rotation.x = -0.2;
     rider.add(goggles);
-
-    if (mode === 'ski') {
-      if (assets.ski) {
-        for (const side of [-1, 1]) {
-          const ski = createModelInstance(assets.ski, {
-            rotation: [Math.PI / 2, 0, 0],
-            dimensions: [0.16, 0.25, 2.1],
-            position: [side * 0.18, 0.08, 0.05],
-          });
-          player.add(ski);
-        }
-      } else {
-        const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
-        for (const side of [-1, 1]) {
-          const ski = new THREE.Group();
-          const skiMain = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 2.1), skiMaterial);
-          skiMain.position.z = 0.1;
-          const skiTip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.55), skiMaterial);
-          skiTip.position.set(0, 0.11, 1.32);
-          skiTip.rotation.x = -0.45;
-          ski.add(skiMain, skiTip);
-          ski.position.set(side * 0.18, 0.06, 0.35);
-          player.add(ski);
-        }
-      }
-    }
 
     const headEquipment = [];
     if (playerModel) {
