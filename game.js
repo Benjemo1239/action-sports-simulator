@@ -596,8 +596,8 @@ const start = (renderer, assets = {}) => {
       }
       if (mode === 'ski' && assets.poles) {
         rider.add(createModelInstance(assets.poles, {
-          dimensions: [0.65, 1.25, 0.25],
-          position: [0, 0.625, 0.18],
+          dimensions: [0.34, 1.15, 0.25],
+          position: [0, 0.575, 0.23],
         }));
       }
     }

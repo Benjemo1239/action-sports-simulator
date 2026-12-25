@@ -130,9 +130,9 @@ export const poseRiderModel = (model, mode) => {
   model.updateMatrixWorld(true);
 
   const ski = mode === 'ski';
-  const armDrop = ski ? 1.05 : 0.55;
-  const armForward = ski ? 0.35 : 0.2;
-  const elbowBend = ski ? 0.65 : 0.4;
+  const armDrop = ski ? 1.55 : 0.9;
+  const armForward = ski ? 0.35 : 0.25;
+  const elbowBend = ski ? 0.8 : 0.55;
   for (const [side, sign] of [['L', -1], ['R', 1]]) {
     rotateBoneWorld(model, `UpperArm${side}`, WORLD_Z, sign * armDrop);
     rotateBoneWorld(model, `UpperArm${side}`, WORLD_X, -armForward);
