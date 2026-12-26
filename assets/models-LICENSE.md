@@ -41,7 +41,7 @@ Die Modelle wurden für Größe, Ausrichtung und Integration im Spiel angepasst.
 
 `skier-realistic.glb` und `snowboarder-realistic.glb` stammen aus der CC0-Sammlung **Grab3D**:
 
-- Hiker: https://grab3d.com/models/characters/hiker/
+- Fisherman: https://grab3d.com/models/characters/fisherman/
 - Casual Man: https://grab3d.com/models/characters/man/
 - Lizenz: https://grab3d.com/license/ (CC0 1.0)
 
