@@ -56,7 +56,8 @@ Das Spiel verfügt über ein mehrschichtiges Realismus-System:
 - **Dynamische Skispuren & Schnee-Partikel** (`effects.js`): Ski/Snowboard hinterlassen bodenfolgende Spur-Ribbons. Carven und Bremsen erzeugen Schnee-Partikel-Fontänen mit Gravitation, die sich nach Untergrund (Eis = wenig, Tiefschnee = viel) verhalten.
 - **Alpine Beleuchtung**: Tiefstehende Wintersonne (warmes Licht, lange Schatten, 2048px Shadow-Maps), kühles bläuliches Himmelslicht als Fill, exponentieller Höhen-Nebel und warmer Horizont im Himmelsverlauf. Eine PMREM-Umgebung und ACES-Tonmapping verbessern PBR-Reflexe und Schatten.
 - **Rider-Realismus** (`models.js`, `game.js`): Die originale generische Beige-/Schwarz-Outfit-Variante mit roten Ski verwendet geschwindigkeitsabhängige Stoff-Falten und reflektierende Skibrillen-Gläser. Helm und Goggles folgen dem Kopf; es werden keine Referenzbilder, Gesichter oder Marken/Logos übernommen.
-- **Kamera-Dynamik** (`camera.js`): FOV erweitert sich mit Tempo (60° → 75°), subtile Camera-Shake auf unebenem Terrain abhängig von Speed, und Kurvenneigung (Roll) beim Lenken.
+- **Trick-Animationen** (`models.js`): Mute, Indy, Method, Melon, Stalefish, Boardslide und Lipslide erhalten eigene, sanft überblendete Bone-Posen für Arme, Beine und Rumpf. Nach dem Landen kehrt der Fahrer automatisch in die Grundpose zurück.
+- **Kamera-Dynamik** (`camera.js`): FOV erweitert sich mit Tempo (60° → 75°), subtile Camera-Shake auf unebenem Terrain abhängig von Speed, und Kurvenneigung (Roll) beim Lenken. Auf schmalen Portrait-Displays steht die Third-Person-Kamera näher am Fahrer; Touch-Trick- und Sprung-Buttons stehen seitlich statt vor dem Charakter.
 - **Physikalisches Audio** (`audio.js`): Wind wird lauter und heller mit Tempo; Kanten-Geräusche wechseln je nach Untergrund – hartes Kratzen auf Eis (hohe Frequenz), mittiges Knirschen auf präparierter Piste, dumpfes Rauschen im Tiefschnee.
 
 ## Lokal testen

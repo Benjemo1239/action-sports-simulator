@@ -704,7 +704,10 @@ const start = (renderer, assets = {}) => {
       }
       poseRiderModel(playerModel, mode);
       prepareRiderModel(playerModel, mode);
-      updateRiderAnimation = createRiderAnimation(playerModel, { clothFolds: Boolean(realisticModel) });
+      updateRiderAnimation = createRiderAnimation(playerModel, {
+        clothFolds: Boolean(realisticModel),
+        trickAnimations: modelAsset !== assets.rider,
+      });
       rider.add(playerModel);
       if (assets.helmet) {
         const instance = createModelInstance(assets.helmet, {

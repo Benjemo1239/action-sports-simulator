@@ -528,9 +528,38 @@
   }
 }
 
+@media (pointer: coarse) and (orientation: portrait) {
+  .trick-controls {
+    right: 12px;
+    left: auto;
+    width: min(150px, 40vw);
+    transform: none;
+  }
+
+  .trick-controls button {
+    min-width: 0;
+    padding: 8px 6px;
+    font-size: 0.72rem;
+  }
+
+  .touch-jump {
+    right: 24px;
+    left: auto;
+    transform: none;
+  }
+}
+
 @media (pointer: coarse) and (orientation: landscape) {
   .trick-controls {
     bottom: 148px;
+    right: auto;
+    left: 12px;
+    width: min(220px, 35vw);
+    transform: none;
+  }
+
+  .trick-controls button {
+    min-width: 0;
   }
 }
 
