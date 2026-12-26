@@ -36,3 +36,13 @@ Einzelne Modelle:
 - https://mint.gg/free-3d-models/ski-poles
 
 Die Modelle wurden für Größe, Ausrichtung und Integration im Spiel angepasst.
+
+## Realistische Rigged Charaktere
+
+`skier-realistic.glb` und `snowboarder-realistic.glb` stammen aus der CC0-Sammlung **Grab3D**:
+
+- Hiker: https://grab3d.com/models/characters/hiker/
+- Casual Man: https://grab3d.com/models/characters/man/
+- Lizenz: https://grab3d.com/license/ (CC0 1.0)
+
+Beide Modelle enthalten ein Skelett, PBR-Texturen sowie Walk/Run-Animationen. Für den Webbereich wurden sie mit glTF Transform optimiert (Geometrie reduziert, Texturen auf 1024 px begrenzt); Skelett und Animationen bleiben erhalten. Die ursprünglichen Modelle bleiben als Fallback im Projekt.

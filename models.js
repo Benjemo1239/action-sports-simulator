@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
 const MODEL_PATHS = {
   rider: './assets/rider.glb',
+  skierRealistic: './assets/skier-realistic.glb',
+  snowboarderRealistic: './assets/snowboarder-realistic.glb',
   skierCharacter: './assets/skier-character.glb',
   snowboarderCharacter: './assets/snowboarder-character.glb',
   treePine: './assets/tree-pine-snow.glb',
@@ -51,7 +54,11 @@ export const createModelInstance = (gltf, {
   anchor = 'center',
 } = {}) => {
   if (!gltf?.scene) return new THREE.Group();
-  const model = gltf.scene.clone(true);
+  let hasSkinnedMesh = false;
+  gltf.scene.traverse((child) => {
+    if (child.isSkinnedMesh) hasSkinnedMesh = true;
+  });
+  const model = hasSkinnedMesh ? cloneSkeleton(gltf.scene) : gltf.scene.clone(true);
   model.rotation.set(...rotation);
   const wrapper = new THREE.Group();
   wrapper.add(model);
@@ -96,8 +103,26 @@ export const fitModelToHeight = (model, height) => {
 const WORLD_X = new THREE.Vector3(1, 0, 0);
 const WORLD_Z = new THREE.Vector3(0, 0, 1);
 
+const BONE_ALIASES = {
+  UpperArmL: ['UpperArmL', 'LeftArm'],
+  UpperArmR: ['UpperArmR', 'RightArm'],
+  LowerArmL: ['LowerArmL', 'LeftForeArm'],
+  LowerArmR: ['LowerArmR', 'RightForeArm'],
+  UpperLegL: ['UpperLegL', 'LeftUpLeg'],
+  UpperLegR: ['UpperLegR', 'RightUpLeg'],
+  LowerLegL: ['LowerLegL', 'LeftLeg'],
+  LowerLegR: ['LowerLegR', 'RightLeg'],
+  FootL: ['FootL', 'LeftFoot'],
+  FootR: ['FootR', 'RightFoot'],
+};
+
+const findBone = (model, name) => {
+  const names = BONE_ALIASES[name] || [name];
+  return names.map((candidate) => model.getObjectByName(candidate)).find(Boolean);
+};
+
 const rotateBoneWorld = (model, name, axis, angle) => {
-  const bone = model.getObjectByName(name);
+  const bone = findBone(model, name);
   if (!bone) return;
   model.updateMatrixWorld(true);
   const parentQuaternion = bone.parent.getWorldQuaternion(new THREE.Quaternion());
@@ -132,20 +157,23 @@ export const poseRiderModel = (model, mode) => {
   model.updateMatrixWorld(true);
 
   const ski = mode === 'ski';
-  const armDrop = ski ? 1.55 : 0.9;
-  const armForward = ski ? 0.35 : 0.25;
-  const elbowBend = ski ? 0.8 : 0.55;
+  const realisticRig = Boolean(model.getObjectByName('LeftArm'));
+  const armDrop = realisticRig ? (ski ? 0.65 : 0.45) : (ski ? 1.55 : 0.9);
+  const armForward = realisticRig ? (ski ? 0.55 : 0.35) : (ski ? 0.35 : 0.25);
+  const elbowBend = realisticRig ? (ski ? 0.45 : 0.35) : (ski ? 0.8 : 0.55);
+  const upperLegAngle = realisticRig ? (ski ? -0.35 : -0.2) : (ski ? -0.22 : -0.12);
+  const lowerLegAngle = realisticRig ? (ski ? 0.55 : 0.35) : (ski ? 0.42 : 0.25);
   for (const [side, sign] of [['L', -1], ['R', 1]]) {
     rotateBoneWorld(model, `UpperArm${side}`, WORLD_Z, sign * armDrop);
     rotateBoneWorld(model, `UpperArm${side}`, WORLD_X, -armForward);
     rotateBoneWorld(model, `LowerArm${side}`, WORLD_X, -elbowBend);
-    rotateBoneWorld(model, `UpperLeg${side}`, WORLD_X, ski ? -0.22 : -0.12);
-    rotateBoneWorld(model, `LowerLeg${side}`, WORLD_X, ski ? 0.42 : 0.25);
+    rotateBoneWorld(model, `UpperLeg${side}`, WORLD_X, upperLegAngle);
+    rotateBoneWorld(model, `LowerLeg${side}`, WORLD_X, lowerLegAngle);
   }
   model.updateMatrixWorld(true);
 
-  const footL = model.getObjectByName('FootL');
-  const footR = model.getObjectByName('FootR');
+  const footL = findBone(model, 'FootL');
+  const footR = findBone(model, 'FootR');
   if (footL && footR) {
     const footY = Math.min(
       footL.getWorldPosition(new THREE.Vector3()).y,
@@ -227,7 +255,7 @@ export const prepareRiderModel = (model, mode) => {
     for (const material of materials.filter(Boolean)) {
       if (material.name === 'Purple') material.color.set(mode === 'ski' ? '#ff7a59' : '#2bd9c7');
       if (material.name === 'LightBlue') material.color.set('#1a2433');
-      material.roughness = 0.75;
+      if (!material.map) material.roughness = 0.75;
     }
     child.castShadow = true;
     child.receiveShadow = true;
