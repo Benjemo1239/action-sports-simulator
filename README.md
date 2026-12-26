@@ -40,6 +40,16 @@ Der Snowboard-Prototyp liegt unter [snowboard.html](snowboard.html). Ski und Sno
 - Das Spiel unterstützt auch das Querformat (Landscape) auf dem Smartphone; der Schnee wird mit weicher Schattierung dargestellt.
 - Eine Minimap zeigt Piste, Bäume, Rampen, Roller, Rails und Tore mit deiner Position. Antippe sie oder drücke `Tab`, um die große Karte zu öffnen (das Spiel pausiert dabei).
 
+## Visueller & physikalischer Realismus
+
+Das Spiel verfügt über ein mehrschichtiges Realismus-System:
+
+- **PBR-Schnee-Shader** (`snow.js`): MeshStandardMaterial-Erweiterung mit Subsurface Scattering (bläuliche Lichtstreuung in Schatten), Mikro-Normal-Noise für Sparkle-Effekte im Sonnenlicht und dynamischem Oberflächen-Mix zwischen präparierter Piste, Eisplatten und Tiefschnee. Die Oberfläche bestimmt auch Roughness und Kanten-Sound.
+- **Dynamische Skispuren & Schnee-Partikel** (`effects.js`): Ski/Snowboard hinterlassen bodenfolgende Spur-Ribbons. Carven und Bremsen erzeugen Schnee-Partikel-Fontänen mit Gravitation, die sich nach Untergrund (Eis = wenig, Tiefschnee = viel) verhalten.
+- **Alpine Beleuchtung**: Tiefstehende Wintersonne (warmes Licht, lange Schatten, 2048px Shadow-Maps), kühles bläuliches Himmelslicht als Fill, exponentieller Höhen-Nebel und warmer Horizont im Himmelsverlauf.
+- **Kamera-Dynamik** (`camera.js`): FOV erweitert sich mit Tempo (60° → 75°), subtile Camera-Shake auf unebenem Terrain abhängig von Speed, und Kurvenneigung (Roll) beim Lenken.
+- **Physikalisches Audio** (`audio.js`): Wind wird lauter und heller mit Tempo; Kanten-Geräusche wechseln je nach Untergrund – hartes Kratzen auf Eis (hohe Frequenz), mittiges Knirschen auf präparierter Piste, dumpfes Rauschen im Tiefschnee.
+
 ## Lokal testen
 
 Voraussetzung ist Python 3. Im Projektordner den lokalen Server starten:
@@ -67,8 +77,13 @@ Anschließend [http://127.0.0.1:8000](http://127.0.0.1:8000) im Browser öffnen.
 - `ski.css`: Styling des 3D-Ski-Prototypen (HUD, Overlays, Touch-Steuerung)
 - `game.js`: Gemeinsames Spiel für Ski und Snowboard mit Modus-Wechsel (Taste `M` oder Pause-Menü)
 - `physics.js`: Physik (Kräfte, Hang, Reibung) mit optionalem Tuning pro Sportart
-- `camera.js`: First-/Third-Person-Kamera mit sanftem Perspektivwechsel
-- `world.js`: Generiert die Strecke mit freier Piste und Wald-/Felsengebieten
-- `assets/`: Lokale Bildassets
+- `camera.js`: First-/Third-Person-Kamera mit sanftem Perspektivwechsel, FOV-Dynamik, Shake und Kurvenneigung
+- `world.js`: Generiert die Strecke mit freier Piste und Wald-/Felsengebieten, definiert Oberflächen-Typen
+- `snow.js`: PBR-Schnee-Shader (Subsurface Scattering, Sparkle, Oberflächen-Mix)
+- `effects.js`: Dynamische Skispuren und Schnee-Partikel-System
+- `audio.js`: Synthetischer Sound (Wind, untergrundabhängige Kanten-Geräusche)
+- `minimap.js`: Minimap und große Übersichtskarte
+- `models.js`: GLB-Modell-Laden, Posing, Animation
+- `assets/`: Lokale Bildassets und GLB-Modelle
 
 Three.js wird für die 3D-Spielewelten per CDN als ES-Modul geladen. Für Startseite und Prototypen wird kein Build-Schritt benötigt.
