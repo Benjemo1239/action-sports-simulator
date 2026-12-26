@@ -7,6 +7,8 @@ export { surfaceTypeAt };
 // - Subsurface scattering: bluish light bleed in shadowed areas
 // - Micro normal noise: fine sparkle in sunlight
 // - Surface mix: groomed piste vs ice vs deep powder
+// - Corduroy grooves: parallel Rillen der Pistenraupe auf der praeparierten Piste,
+//   Eis erscheint als langgezogene Streifen in Falllinie statt runder Flecken
 export const createSnowMaterial = (options = {}) => {
   const material = new THREE.MeshStandardMaterial({
     color: options.color ?? '#e8f0f8',
@@ -69,9 +71,33 @@ export const createSnowMaterial = (options = {}) => {
       float snowSurfaceType(vec2 xz) {
         float cx = 45.0 * sin(xz.y * 0.008);
         float onPiste = step(abs(xz.x - cx), 15.0);
-        float iceNoise = sin(xz.x * 0.8 + xz.y * 0.3) * cos(xz.y * 0.5 - xz.x * 0.2);
+        // Ice as streaks elongated along z (fall line), not round blobs
+        float iceNoise = sin(xz.x * 0.8 + xz.y * 0.06) * cos(xz.y * 0.08 - xz.x * 0.2);
         float isIce = step(0.82, iceNoise) * onPiste;
         return mix(2.0, mix(0.0, 1.0, isIce), onPiste);
+      }
+
+      // Corduroy grooves of the piste cat: lane offset from the piste center line,
+      // grooves follow the piste curve and run along the fall line
+      float snowGrooveLane(vec2 xz) {
+        return xz.x - 45.0 * sin(xz.y * 0.008);
+      }
+
+      float snowGrooveMask(vec2 xz) {
+        float piste = 1.0 - step(0.5, snowSurfaceType(xz));
+        float fade = 1.0 - smoothstep(15.0, 45.0, length(vSnowWorldPosition - cameraPosition));
+        return piste * fade;
+      }`,
+    );
+
+    // Subtle darkening in the groove valleys of the corduroy pattern
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      {
+        float grooveMask = snowGrooveMask(vSnowWorldPosition.xz);
+        float grooveValley = 0.5 - 0.5 * sin(snowGrooveLane(vSnowWorldPosition.xz) * 15.7079633);
+        diffuseColor.rgb *= 1.0 - 0.06 * grooveValley * grooveMask;
       }`,
     );
 
@@ -83,7 +109,11 @@ export const createSnowMaterial = (options = {}) => {
       float iceMask = step(0.5, sType) * (1.0 - step(1.5, sType));
       float powderMask = step(1.5, sType);
       roughnessFactor = mix(roughnessFactor, 0.15, iceMask);
-      roughnessFactor = mix(roughnessFactor, 1.0, powderMask * 0.4);`,
+      roughnessFactor = mix(roughnessFactor, 1.0, powderMask * 0.4);
+      // Groove valleys are slightly rougher than the groomed ribs
+      float grooveMask = snowGrooveMask(vSnowWorldPosition.xz);
+      float grooveValley = 0.5 - 0.5 * sin(snowGrooveLane(vSnowWorldPosition.xz) * 15.7079633);
+      roughnessFactor = mix(roughnessFactor, 1.0, grooveValley * grooveMask * 0.3);`,
     );
 
     // Micro-normal perturbation for sparkle + surface detail
@@ -102,6 +132,11 @@ export const createSnowMaterial = (options = {}) => {
           (snowNoise(sparkleUV + 4.2) - 0.5) * 0.15 * (1.0 - iceMask)
         );
         normal = normalize(normal + pert * (0.3 + powderRough));
+        // Corduroy ribs: world-space slope across the lane, transformed to view space
+        float grooveMask = snowGrooveMask(vSnowWorldPosition.xz);
+        float grooveSlope = cos(snowGrooveLane(vSnowWorldPosition.xz) * 15.7079633);
+        vec3 grooveGradWorld = vec3(grooveSlope, 0.0, 0.0);
+        normal = normalize(normal + (viewMatrix * vec4(grooveGradWorld, 0.0)).xyz * 0.08 * grooveMask);
         // Sparkle: add tiny specular glints
         float sparkle = sparkleMask * pow(max(dot(reflect(-uSunDirection, normal), normalize(vViewPosition)), 0.0), 80.0);
         totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * sparkle * 2.0;
@@ -121,7 +156,7 @@ export const createSnowMaterial = (options = {}) => {
     );
   };
 
-  material.customProgramCacheKey = () => 'snow-pbr-v1';
+  material.customProgramCacheKey = () => 'snow-pbr-v2';
   material.needsUpdate = true;
 
   return {
