@@ -25,6 +25,7 @@
 
       <nav class="main-nav" id="main-nav" aria-label="Hauptnavigation">
         <a href="#sportarten">Sportarten</a>
+        <a href="#charaktere">Rider</a>
         <a href="#concept">Concept</a>
         <a href="#footer">Projekt</a>
       </nav>
@@ -134,11 +135,46 @@
       </div>
     </section>
 
+    <section class="characters section" id="charaktere" aria-labelledby="characters-title">
+      <div class="shell">
+        <div class="section-heading section-heading--compact">
+          <div>
+            <p class="eyebrow">02 / Rider</p>
+            <h2 id="characters-title">Wähle deinen<br><span>Rider.</span></h2>
+          </div>
+          <p class="section-heading__copy">Zwei Outfits, zwei Haltungen, ein Freestyle-Gefühl. Die Auswahl wird auf diesem Gerät gespeichert.</p>
+        </div>
+
+        <div class="character-grid">
+          <button class="character-card character-card--ski" type="button" data-character="ski" aria-pressed="false">
+            <span class="character-card__tag">Freeskier / Park</span>
+            <strong>NEON<br>ORANGE</strong>
+            <span class="character-card__copy">Baggy-Schneehose, Oversized-Anorak, Helm, Spiegelbrille und Twin-Tip-Skier ohne Stöcke.</span>
+            <span class="character-card__action">Freeskier wählen <span aria-hidden="true">→</span></span>
+          </button>
+          <button class="character-card character-card--snowboard" type="button" data-character="snowboard" aria-pressed="false">
+            <span class="character-card__tag">Snowboarder / Freestyle</span>
+            <strong>TÜRKIS<br>LILA</strong>
+            <span class="character-card__copy">Beanie, Bandana, buntscheckiges Board und seitliche Park-Haltung mit entspannten Armen.</span>
+            <span class="character-card__action">Snowboarder wählen <span aria-hidden="true">→</span></span>
+          </button>
+        </div>
+
+        <div class="character-actions">
+          <a class="button" data-character-play href="ski.html?mode=ski">
+            Ausgewählten Rider fahren
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <p class="character-status" data-character-status aria-live="polite">Freeskier ist ausgewählt.</p>
+        </div>
+      </div>
+    </section>
+
     <section class="concept section" id="concept" aria-labelledby="concept-title">
       <div class="shell">
         <div class="section-heading section-heading--compact">
           <div>
-            <p class="eyebrow">02 / Concept</p>
+            <p class="eyebrow">03 / Concept</p>
             <h2 id="concept-title">Realität trifft<br><span>Arcade.</span></h2>
           </div>
           <p class="section-heading__copy">Der Simulator verbindet realistische Bewegung mit unmittelbarer, arcade-artiger Steuerung.</p>

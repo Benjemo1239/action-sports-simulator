@@ -15,10 +15,16 @@ import { createAudio } from './audio.js';
 import { createMinimap } from './minimap.js';
 import { createSnowMaterial, surfaceTypeAt } from './snow.js';
 import { createTrackSystem, createSnowSpray } from './effects.js';
+import { createCharacterRig } from './characters.js';
 import { attachRiderHeadEquipment, createModelInstance, createRiderAnimation, fitModelToHeight, loadModelAssets, poseRiderModel, prepareRiderModel } from './models.js';
 
 const MODE_TUNING = {
-  ski: {},
+  ski: {
+    grab1: 'Mute',
+    grab2: 'Indy',
+    grab3: 'Method',
+    grab4: 'Stalefish',
+  },
   snowboard: {
     steerRate: 1.5,
     thrust: 1.3,
@@ -38,6 +44,17 @@ const formatTime = (seconds) => {
   const minutes = Math.floor(seconds / 60);
   const rest = seconds - minutes * 60;
   return `${minutes}:${rest.toFixed(1).padStart(4, '0')}`;
+};
+
+const trickBonusPoints = (trick) => {
+  const spin = trick.match(/(\d+)° Spin/);
+  const flips = trick.match(/(\d+)× Flip/);
+  let points = 100;
+  if (spin) points += Number(spin[1]) * 2;
+  if (trick.includes('Flip')) points += flips ? Number(flips[1]) * 400 : 400;
+  if (/Mute|Indy|Method|Melon|Stalefish/.test(trick)) points += 250;
+  if (/Boardslide|Lipslide/.test(trick)) points += 200;
+  return points;
 };
 
 const createRampGeometry = (ramp) => {
@@ -129,10 +146,19 @@ const tiltStatusEl = document.querySelector('[data-tilt-status]');
 const tiltHintEl = document.querySelector('[data-tilt-hint]');
 const trickControlsEl = document.querySelector('[data-trick-controls]');
 const trickButtons = [...document.querySelectorAll('[data-input^="grab"]')];
-
-let currentMode = document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
+const bonusEl = document.querySelector('[data-bonus]');
 
 const query = new URLSearchParams(window.location.search);
+let savedCharacter = null;
+try {
+  savedCharacter = window.localStorage.getItem('ass-preferred-character');
+} catch {}
+const requestedMode = query.get('mode');
+let currentMode = requestedMode === 'ski' || requestedMode === 'snowboard'
+  ? requestedMode
+  : savedCharacter === 'ski' || savedCharacter === 'snowboard'
+    ? savedCharacter
+    : document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
 let currentPiste = query.get('piste') || 'park';
 
 const audio = createAudio();
@@ -429,6 +455,7 @@ const start = (renderer, assets = {}) => {
 
   let player;
   let rider;
+  let characterRig = null;
   let equipmentOverlay = null;
   let playerModel = assets.rider?.scene || null;
   let playerMixer = null;
@@ -495,12 +522,34 @@ const start = (renderer, assets = {}) => {
   };
 
   const buildPlayer = (mode) => {
-    if (trickControlsEl) trickControlsEl.hidden = mode !== 'snowboard';
+    if (trickControlsEl) {
+      trickControlsEl.hidden = false;
+      trickControlsEl.setAttribute('aria-label', mode === 'ski' ? 'Ski-Tricks' : 'Snowboard-Tricks');
+    }
     if (player) scene.remove(player);
     player = new THREE.Group();
     rider = new THREE.Group();
     equipmentOverlay = null;
     updateRiderAnimation = null;
+    characterRig = null;
+
+    try {
+      const rig = createCharacterRig(mode);
+      characterRig = rig;
+      player = rig.group;
+      rider = rig.body;
+      equipmentOverlay = rig.equipment;
+      updateRiderAnimation = rig.update;
+      player.rotation.order = 'YXZ';
+      scene.add(player);
+      return;
+    } catch {
+      characterRig = null;
+      player = new THREE.Group();
+      rider = new THREE.Group();
+      equipmentOverlay = null;
+      updateRiderAnimation = null;
+    }
 
     const completeModel = mode === 'ski' ? assets.skierCharacter : assets.snowboarderCharacter;
     if (completeModel) {
@@ -766,6 +815,9 @@ const start = (renderer, assets = {}) => {
   let cameraTarget = 0;
   let stunVisual = 0;
   let lastShownTrick = null;
+  let lastTrickPoints = 0;
+  let bonusPoints = 0;
+  let wasAirborne = false;
   let trickTimer;
   let joystickPointer = null;
   const joystickTarget = { x: 0, y: 0 };
@@ -863,6 +915,10 @@ const start = (renderer, assets = {}) => {
     paused = false;
     stunVisual = 0;
     lastShownTrick = null;
+    lastTrickPoints = 0;
+    bonusPoints = 0;
+    wasAirborne = false;
+    if (bonusEl) bonusEl.textContent = '0';
     trickEl.classList.remove('is-visible');
     clearInput();
     toggleMap(false);
@@ -1084,12 +1140,23 @@ const start = (renderer, assets = {}) => {
       else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
 
       stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails, MODE_TUNING[currentMode]);
+      const landedTrick = wasAirborne && !state.airborne && !state.grinding && state.lastTrick;
+      if (landedTrick) {
+        lastTrickPoints = trickBonusPoints(landedTrick);
+        bonusPoints += lastTrickPoints;
+        if (bonusEl) bonusEl.textContent = String(bonusPoints);
+      }
+      wasAirborne = state.airborne;
       if (playerMixer) playerMixer.update(dt);
       riderAnimationTime += dt;
       const riderSpeed = THREE.MathUtils.clamp(Math.abs(state.speed) / 24, 0, 1);
-      if (updateRiderAnimation) updateRiderAnimation(riderAnimationTime, riderSpeed);
-      rider.rotation.x = THREE.MathUtils.lerp(rider.rotation.x, state.airborne ? 0 : riderSpeed * 0.08, 0.08);
-      rider.position.y = Math.sin(riderAnimationTime * 9) * 0.012 * riderSpeed;
+      if (updateRiderAnimation) {
+        updateRiderAnimation(riderAnimationTime, characterRig ? state.speed : riderSpeed, state, input, frameDt);
+      }
+      if (!characterRig) {
+        rider.rotation.x = THREE.MathUtils.lerp(rider.rotation.x, state.airborne ? 0 : riderSpeed * 0.08, 0.08);
+        rider.position.y = Math.sin(riderAnimationTime * 9) * 0.012 * riderSpeed;
+      }
 
       if (state.finished) {
         finishTimeEl.textContent = formatTime(state.time);
@@ -1122,11 +1189,15 @@ const start = (renderer, assets = {}) => {
       player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);
       const grabDirection = state.grab === 'Melon' || state.grab === 'Stalefish' ? -1 : 1;
       const grabTilt = state.airborne && state.grab ? grabDirection * 0.35 : 0;
-      rider.rotation.z = THREE.MathUtils.lerp(rider.rotation.z, grabTilt, 0.15);
+      if (!characterRig) {
+        rider.rotation.z = THREE.MathUtils.lerp(rider.rotation.z, grabTilt, 0.15);
+      }
       const grinding = Boolean(state.grinding) && currentMode === 'snowboard';
       const trickLabels = grinding
         ? ['Boardslide', 'Lipslide', '', '']
-        : ['Indy', 'Method', 'Melon', 'Stalefish'];
+        : currentMode === 'ski'
+          ? ['Mute', 'Indy', 'Method', 'Stalefish']
+          : ['Indy', 'Method', 'Melon', 'Stalefish'];
       trickButtons.forEach((button, index) => {
         const label = trickLabels[index] || '';
         if (button.textContent !== label) button.textContent = label;
@@ -1174,7 +1245,9 @@ const start = (renderer, assets = {}) => {
         lastShownTrick = null;
       } else if (state.lastTrick !== lastShownTrick) {
         lastShownTrick = state.lastTrick;
-        trickEl.textContent = state.lastTrick;
+        trickEl.textContent = landedTrick === state.lastTrick
+          ? `${state.lastTrick} · +${lastTrickPoints} Bonus`
+          : state.lastTrick;
         trickEl.classList.add('is-visible');
         window.clearTimeout(trickTimer);
         trickTimer = window.setTimeout(() => trickEl.classList.remove('is-visible'), 2200);

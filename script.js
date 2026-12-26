@@ -140,6 +140,50 @@ document.querySelectorAll('.sport-card').forEach((card) => {
   });
 });
 
+const characterStorageKey = 'ass-preferred-character';
+const characterButtons = [...document.querySelectorAll('[data-character]')];
+const characterPlay = document.querySelector('[data-character-play]');
+const characterStatus = document.querySelector('[data-character-status]');
+const characterLabels = { ski: 'Freeskier', snowboard: 'Snowboarder' };
+
+const getPreferredCharacter = () => {
+  try {
+    const value = window.localStorage.getItem(characterStorageKey);
+    return value === 'ski' || value === 'snowboard' ? value : 'ski';
+  } catch {
+    return 'ski';
+  }
+};
+
+const applyPreferredCharacter = (character) => {
+  const selected = characterLabels[character] ? character : 'ski';
+  characterButtons.forEach((button) => {
+    const isSelected = button.dataset.character === selected;
+    button.classList.toggle('is-selected', isSelected);
+    button.setAttribute('aria-pressed', String(isSelected));
+  });
+  if (characterPlay) {
+    characterPlay.href = selected === 'snowboard' ? 'snowboard.html?mode=snowboard' : 'ski.html?mode=ski';
+  }
+  if (characterStatus) characterStatus.textContent = `${characterLabels[selected]} ist ausgewählt.`;
+};
+
+characterButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    const character = button.dataset.character;
+    if (!characterLabels[character]) return;
+    try {
+      window.localStorage.setItem(characterStorageKey, character);
+    } catch {
+      showToast('Die Rider-Auswahl konnte nicht gespeichert werden.');
+      return;
+    }
+    applyPreferredCharacter(character);
+    showToast(`${characterLabels[character]} als Rider gespeichert.`);
+  });
+});
+
+applyPreferredCharacter(getPreferredCharacter());
 applyPreferredSport(getPreferredSport());
 document.querySelectorAll('[data-year]').forEach((element) => {
   element.textContent = String(new Date().getFullYear());
