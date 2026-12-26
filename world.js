@@ -10,7 +10,8 @@ export const centerX = (z) => 45 * Math.sin(z * 0.008);
 export const surfaceTypeAt = (x, z) => {
   const onPiste = Math.abs(x - centerX(z)) < PISTE_HALF_WIDTH;
   if (!onPiste) return 2;
-  const iceNoise = Math.sin(x * 0.8 + z * 0.3) * Math.cos(z * 0.5 - x * 0.2);
+  // Streaks elongated along z (fall line) instead of round blobs
+  const iceNoise = Math.sin(x * 0.8 + z * 0.06) * Math.cos(z * 0.08 - x * 0.2);
   if (iceNoise > 0.82) return 1;
   return 0;
 };
