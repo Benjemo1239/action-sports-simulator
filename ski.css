@@ -60,6 +60,22 @@
   pointer-events: auto;
 }
 
+.navigation-hint {
+  position: fixed;
+  top: 204px;
+  left: 16px;
+  z-index: 10;
+  max-width: 180px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(8, 11, 16, 0.65);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
 .map-overlay {
   position: fixed;
   inset: 0;

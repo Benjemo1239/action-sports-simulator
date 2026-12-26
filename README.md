@@ -35,10 +35,10 @@ Der Snowboard-Prototyp liegt unter [snowboard.html](snowboard.html). Ski und Sno
 
 ## Pisten und Darstellung
 
-- Zwei Pisten: eine normale Abfahrt mit Slalom-Toren und eine Park-Piste (Snowpark) mit Kickern, Rollern, Rails und Felsen, aber **ohne Slalom-Tore und Netze**. Der Wechsel ist im Pause-Menü und für **beide Sportarten** verfügbar – Ski und Snowboard können beide Pisten fahren. An den Rails stehen kleine Kicker und ausreichend Stützen.
+- Vier Pisten: eine normale Abfahrt mit Slalom-Toren sowie **Snowpark**, **Freestyle Park** und **Big Air Park** mit unterschiedlichen Kicker-, Roller- und Rail-Layouts, aber **ohne Slalom-Tore und Netze**. Der Wechsel erfolgt im Pause-Menü durch wiederholtes Tippen auf „Piste wechseln“ und ist für **beide Sportarten** verfügbar. An den Rails stehen kleine Kicker und ausreichend Stützen.
 - Ski und Snowboard lassen sich per `M` oder Pause-Menü wechseln.
 - Das Spiel unterstützt auch das Querformat (Landscape) auf dem Smartphone; der Schnee wird mit weicher Schattierung dargestellt.
-- Eine Minimap zeigt Piste, Bäume, Rampen, Roller, Rails und Tore mit deiner Position. Antippe sie oder drücke `Tab`, um die große Karte zu öffnen (das Spiel pausiert dabei).
+- Eine Minimap zeigt Piste, Bäume, Rampen, Roller, Rails und Tore mit deiner Position. Die Navigationsanzeige nennt das nächste Tor beziehungsweise Park-Objekt mit Distanz und Pfeil; auf der Karte sind Ziel und Linie zum nächsten Objekt markiert. Antippe die Minimap oder drücke `Tab`, um die große Karte zu öffnen (das Spiel pausiert dabei).
 
 ## Rider, Outfits und Freestyle
 

@@ -10,9 +10,9 @@ import {
   RAMP_SHOULDER,
 } from './physics.js';
 import { createCameraRig } from './camera.js';
-import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
+import { createWorld, PISTE_HALF_WIDTH, PISTE_OPTIONS, centerX, getPisteLabel } from './world.js';
 import { createAudio } from './audio.js';
-import { createMinimap } from './minimap.js';
+import { createMinimap, getNavigationInfo } from './minimap.js';
 import { createSnowMaterial, surfaceTypeAt } from './snow.js';
 import { createTrackSystem, createSnowSpray } from './effects.js';
 import { createCharacterRig } from './characters.js';
@@ -137,6 +137,7 @@ const minimapEl = document.querySelector('[data-minimap]');
 const mapOverlayEl = document.querySelector('[data-map-overlay]');
 const mapCloseEl = document.querySelector('[data-map-close]');
 const pisteLabelEl = document.querySelector('[data-piste-label]');
+const navigationEl = document.querySelector('[data-navigation]');
 const controlSchemeEl = document.querySelector('[data-control-scheme]');
 const controlSensitivityEl = document.querySelector('[data-control-sensitivity]');
 const sensitivityLabelEl = document.querySelector('[data-sensitivity-label]');
@@ -159,7 +160,8 @@ let currentMode = requestedMode === 'ski' || requestedMode === 'snowboard'
   : savedCharacter === 'ski' || savedCharacter === 'snowboard'
     ? savedCharacter
     : document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
-let currentPiste = query.get('piste') || 'park';
+const requestedPiste = query.get('piste');
+let currentPiste = PISTE_OPTIONS.some((option) => option.id === requestedPiste) ? requestedPiste : 'park';
 
 const audio = createAudio();
 document.addEventListener('keydown', () => audio.start(), { once: true });
@@ -798,7 +800,7 @@ const start = (renderer, assets = {}) => {
     }
 
     if (minimapEl) minimap = createMinimap(minimapEl, world, document.querySelector('[data-big-map]'));
-    if (pisteLabelEl) pisteLabelEl.textContent = piste === 'park' ? 'Snowpark' : 'Normale Piste';
+    if (pisteLabelEl) pisteLabelEl.textContent = getPisteLabel(piste);
   };
 
   buildPiste(currentPiste);
@@ -930,7 +932,8 @@ const start = (renderer, assets = {}) => {
   };
 
   const switchPiste = () => {
-    currentPiste = currentPiste === 'park' ? 'normal' : 'park';
+    const currentIndex = Math.max(0, PISTE_OPTIONS.findIndex((option) => option.id === currentPiste));
+    currentPiste = PISTE_OPTIONS[(currentIndex + 1) % PISTE_OPTIONS.length].id;
     buildPiste(currentPiste);
     reset();
   };
@@ -1253,7 +1256,9 @@ const start = (renderer, assets = {}) => {
       const switched = Math.cos(state.heading) < -0.3;
       speedEl.textContent = state.speed < -0.3 || switched ? `↩ ${kmh}` : String(kmh);
       timeEl.textContent = formatTime(state.time);
-      minimap?.draw(state);
+      const navigation = getNavigationInfo(state, world);
+      if (navigationEl) navigationEl.textContent = state.finished ? 'Ziel erreicht' : navigation.text;
+      minimap?.draw(state, navigation);
     }
 
     sky.position.copy(camera.position);
