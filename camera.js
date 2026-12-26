@@ -32,8 +32,9 @@ export const createCameraRig = (camera) => {
     const speedFactor = Math.min(speed / 30, 1);
 
     // Speed pulls camera back slightly
-    const backDistance = 9 + speedFactor * 2.5;
-    const heightOffset = 4.5 + speedFactor * 0.8;
+    const portrait = camera.aspect < 0.8;
+    const backDistance = (portrait ? 7 : 9) + speedFactor * (portrait ? 1.5 : 2.5);
+    const heightOffset = (portrait ? 3.6 : 4.5) + speedFactor * 0.8;
 
     desiredThird.set(
       state.x - forward.x * backDistance,

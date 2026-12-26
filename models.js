@@ -101,6 +101,7 @@ export const fitModelToHeight = (model, height) => {
 };
 
 const WORLD_X = new THREE.Vector3(1, 0, 0);
+const WORLD_Y = new THREE.Vector3(0, 1, 0);
 const WORLD_Z = new THREE.Vector3(0, 0, 1);
 
 const BONE_ALIASES = {
@@ -129,6 +130,72 @@ const rotateBoneWorld = (model, name, axis, angle) => {
   const worldQuaternion = bone.getWorldQuaternion(new THREE.Quaternion());
   const delta = new THREE.Quaternion().setFromAxisAngle(axis, angle);
   bone.quaternion.copy(parentQuaternion.invert().multiply(delta.multiply(worldQuaternion)));
+  model.updateMatrixWorld(true);
+};
+
+const TRICK_POSES = {
+  Mute: [
+    ['UpperArmR', WORLD_X, -0.9],
+    ['LowerArmR', WORLD_X, -1.1],
+    ['UpperArmL', WORLD_Z, -0.45],
+    ['UpperLegR', WORLD_X, -0.35],
+    ['LowerLegR', WORLD_X, 0.65],
+    ['Spine02', WORLD_X, 0.12],
+  ],
+  Indy: [
+    ['UpperArmR', WORLD_X, -1],
+    ['LowerArmR', WORLD_X, -1.15],
+    ['UpperArmL', WORLD_Z, -0.25],
+    ['UpperLegL', WORLD_X, -0.65],
+    ['LowerLegL', WORLD_X, 0.9],
+    ['Spine02', WORLD_Y, 0.18],
+  ],
+  Method: [
+    ['UpperArmR', WORLD_X, 0.75],
+    ['LowerArmR', WORLD_X, -0.65],
+    ['UpperArmL', WORLD_Z, 0.55],
+    ['UpperLegR', WORLD_X, 0.45],
+    ['LowerLegR', WORLD_X, -0.35],
+    ['Spine02', WORLD_X, -0.18],
+  ],
+  Melon: [
+    ['UpperArmL', WORLD_Z, -0.85],
+    ['UpperArmR', WORLD_Z, 0.85],
+    ['LowerArmL', WORLD_X, -0.5],
+    ['LowerArmR', WORLD_X, -0.5],
+    ['UpperLegL', WORLD_Z, -0.35],
+    ['UpperLegR', WORLD_Z, 0.35],
+    ['Spine02', WORLD_Y, 0.25],
+  ],
+  Stalefish: [
+    ['UpperArmL', WORLD_X, 0.85],
+    ['UpperArmR', WORLD_X, 0.85],
+    ['LowerArmL', WORLD_X, -0.75],
+    ['LowerArmR', WORLD_X, -0.75],
+    ['UpperLegL', WORLD_X, -0.25],
+    ['UpperLegR', WORLD_X, -0.25],
+    ['Spine02', WORLD_X, -0.2],
+  ],
+  Boardslide: [
+    ['UpperArmL', WORLD_Z, -0.65],
+    ['UpperArmR', WORLD_Z, 0.65],
+    ['UpperLegL', WORLD_Z, -0.2],
+    ['UpperLegR', WORLD_Z, 0.2],
+    ['Spine02', WORLD_Y, 0.15],
+  ],
+  Lipslide: [
+    ['UpperArmL', WORLD_X, 0.45],
+    ['UpperArmR', WORLD_X, -0.45],
+    ['LowerArmL', WORLD_X, -0.45],
+    ['LowerArmR', WORLD_X, -0.45],
+    ['Spine02', WORLD_Y, -0.15],
+  ],
+};
+
+const applyTrickPose = (model, trick, blend) => {
+  for (const [name, axis, angle] of TRICK_POSES[trick] || []) {
+    rotateBoneWorld(model, name, axis, angle * blend);
+  }
   model.updateMatrixWorld(true);
 };
 
@@ -201,8 +268,16 @@ export const attachRiderHeadEquipment = (rider, model, equipment) => {
     head.attach(instance);
   }
 };
-export const createRiderAnimation = (model, { clothFolds = false } = {}) => {
+export const createRiderAnimation = (model, { clothFolds = false, trickAnimations = false } = {}) => {
   const entries = [];
+  const basePose = new Map();
+  if (trickAnimations) {
+    model.traverse((child) => {
+      if (child.isBone) basePose.set(child, child.quaternion.clone());
+    });
+  }
+  let currentTrick = null;
+  let trickBlend = 0;
   model.traverse((child) => {
     if (!child.isMesh) return;
     if (!child.userData.riderBaseMaterial) child.userData.riderBaseMaterial = child.material;
@@ -261,11 +336,30 @@ export const createRiderAnimation = (model, { clothFolds = false } = {}) => {
     });
     child.material = materialIsArray ? materials : materials[0];
   });
-  return (time, speed) => {
+  return (time, speed, state = {}, _input = {}, frameDt = 1 / 60) => {
     for (const { uniforms } of entries) {
       uniforms.time.value = time;
       uniforms.speed.value = speed;
     }
+    if (!trickAnimations) return;
+    const nextTrick = state.airborne
+      ? state.grab
+      : state.grinding
+        ? state.slide
+        : null;
+    if (nextTrick && nextTrick !== currentTrick) {
+      currentTrick = nextTrick;
+      trickBlend = 0;
+    }
+    const blendStep = 1 - Math.pow(0.0001, Math.min(frameDt, 0.1));
+    trickBlend = THREE.MathUtils.lerp(trickBlend, nextTrick ? 1 : 0, blendStep);
+    if (!nextTrick && trickBlend < 0.01) {
+      currentTrick = null;
+      trickBlend = 0;
+    }
+    for (const [bone, quaternion] of basePose) bone.quaternion.copy(quaternion);
+    if (currentTrick && trickBlend > 0) applyTrickPose(model, currentTrick, trickBlend);
+    model.updateMatrixWorld(true);
   };
 };
 
