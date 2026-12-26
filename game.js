@@ -16,7 +16,7 @@ import { createMinimap, getNavigationInfo } from './minimap.js';
 import { createSnowMaterial, surfaceTypeAt } from './snow.js';
 import { createTrackSystem, createSnowSpray } from './effects.js';
 import { createCharacterRig } from './characters.js';
-import { attachRiderHeadEquipment, createModelInstance, fitModelToHeight, loadModelAssets, poseRiderModel, prepareRiderModel } from './models.js';
+import { attachRiderHeadEquipment, createModelInstance, createRiderAnimation, fitModelToHeight, loadModelAssets, poseRiderModel, prepareGoggleModel, prepareRiderModel } from './models.js';
 
 const MODE_TUNING = {
   ski: {
@@ -313,10 +313,27 @@ const showError = (message) => {
 const start = (renderer, assets = {}) => {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#1a2a3e');
   scene.fog = new THREE.FogExp2('#2a3a52', 0.0035);
+
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  const environmentScene = new THREE.Scene();
+  environmentScene.background = new THREE.Color('#9ec4f0');
+  const environmentSun = new THREE.Mesh(
+    new THREE.SphereGeometry(20, 16, 8),
+    new THREE.MeshBasicMaterial({ color: '#ffd9a0' }),
+  );
+  environmentSun.position.set(-30, 20, -30);
+  environmentScene.add(environmentSun);
+  scene.environment = pmremGenerator.fromScene(environmentScene, 0.04).texture;
+  environmentSun.geometry.dispose();
+  environmentSun.material.dispose();
+  pmremGenerator.dispose();
 
   const skyGeometry = new THREE.SphereGeometry(420, 16, 12);
   const skyColors = [];
@@ -350,6 +367,8 @@ const start = (renderer, assets = {}) => {
   sun.shadow.camera.bottom = -50;
   sun.shadow.camera.far = 300;
   sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.02;
+  sun.shadow.radius = 3;
   scene.add(sun);
   scene.add(sun.target);
 
@@ -467,7 +486,14 @@ const start = (renderer, assets = {}) => {
   const pantsMaterial = new THREE.MeshStandardMaterial({ color: '#1a2433', roughness: 0.8 });
   const skinMaterial = new THREE.MeshStandardMaterial({ color: '#e8b48c', roughness: 0.6 });
   const helmetMaterial = new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: 0.35 });
-  const goggleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.2, metalness: 0.4 });
+  const goggleMaterial = new THREE.MeshPhysicalMaterial({
+    color: '#131923',
+    roughness: 0.06,
+    metalness: 0.85,
+    clearcoat: 1,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 2.2,
+  });
   const bootMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
 
   const buildEquipment = (mode, target, realistic = false) => {
@@ -678,6 +704,7 @@ const start = (renderer, assets = {}) => {
       }
       poseRiderModel(playerModel, mode);
       prepareRiderModel(playerModel, mode);
+      updateRiderAnimation = createRiderAnimation(playerModel, { clothFolds: Boolean(realisticModel) });
       rider.add(playerModel);
       if (assets.helmet) {
         const instance = createModelInstance(assets.helmet, {
@@ -687,9 +714,9 @@ const start = (renderer, assets = {}) => {
         headEquipment.push({ instance, offset: realisticModel ? [0, 0.10, 0.02] : [0, 0.13, -0.02] });
       }
       if (assets.goggles) {
-        const instance = createModelInstance(assets.goggles, {
+        const instance = prepareGoggleModel(createModelInstance(assets.goggles, {
           dimensions: [0.32, 0.14, 0.2],
-        });
+        }));
         rider.add(instance);
         headEquipment.push({ instance, offset: realisticModel ? [0, 0.04, 0.14] : [0, 0.11, 0.12] });
       }
