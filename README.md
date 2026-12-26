@@ -35,10 +35,10 @@ Der Snowboard-Prototyp liegt unter [snowboard.html](snowboard.html). Ski und Sno
 
 ## Pisten und Darstellung
 
-- Zwei Pisten: eine normale Abfahrt mit Slalom-Toren und eine Park-Piste (Snowpark) mit Kickern, Rollern, Rails und Felsen, aber **ohne Slalom-Tore und Netze**. Der Wechsel ist im Pause-Menü und für **beide Sportarten** verfügbar – Ski und Snowboard können beide Pisten fahren. An den Rails stehen kleine Kicker und ausreichend Stützen.
+- Vier Pisten: eine normale Abfahrt mit Slalom-Toren sowie **Snowpark**, **Freestyle Park** und **Big Air Park** mit unterschiedlichen Kicker-, Roller- und Rail-Layouts, aber **ohne Slalom-Tore und Netze**. Der Wechsel erfolgt im Pause-Menü durch wiederholtes Tippen auf „Piste wechseln“ und ist für **beide Sportarten** verfügbar. An den Rails stehen kleine Kicker und ausreichend Stützen.
 - Ski und Snowboard lassen sich per `M` oder Pause-Menü wechseln.
 - Das Spiel unterstützt auch das Querformat (Landscape) auf dem Smartphone; der Schnee wird mit weicher Schattierung dargestellt.
-- Eine Minimap zeigt Piste, Bäume, Rampen, Roller, Rails und Tore mit deiner Position. Antippe sie oder drücke `Tab`, um die große Karte zu öffnen (das Spiel pausiert dabei).
+- Eine Minimap zeigt Piste, Bäume, Rampen, Roller, Rails und Tore mit deiner Position. Die Navigationsanzeige nennt das nächste Tor beziehungsweise Park-Objekt mit Distanz und Pfeil; auf der Karte sind Ziel und Linie zum nächsten Objekt markiert. Antippe die Minimap oder drücke `Tab`, um die große Karte zu öffnen (das Spiel pausiert dabei).
 
 ## Rider, Outfits und Freestyle
 
@@ -54,7 +54,8 @@ Das Spiel verfügt über ein mehrschichtiges Realismus-System:
 
 - **PBR-Schnee-Shader** (`snow.js`): MeshStandardMaterial-Erweiterung mit weichen, normalisierten Übergängen zwischen präparierter Piste, Eis und Tiefschnee, mikro-normal-basiertem Schnee und ansichtsabhängigem Sparkle mit Distanzfilter. Subsurface Scattering erzeugt bläuliche Lichtstreuung in Schatten und bei Gegenlicht; Sonne, Normalen und Blickrichtung werden konsistent im Weltraum berechnet. Die präparierte Piste trägt fein parallele **Corduroy-Rillen der Pistenraupe** (ca. 0,4 m Abstand, folgen der Pistenkurve); Eis erscheint als langgezogene Streifen in Falllinie statt runder Flecken. Die Oberfläche bestimmt auch Roughness und Kanten-Sound.
 - **Dynamische Skispuren & Schnee-Partikel** (`effects.js`): Ski/Snowboard hinterlassen bodenfolgende Spur-Ribbons. Carven und Bremsen erzeugen Schnee-Partikel-Fontänen mit Gravitation, die sich nach Untergrund (Eis = wenig, Tiefschnee = viel) verhalten.
-- **Alpine Beleuchtung**: Tiefstehende Wintersonne (warmes Licht, lange Schatten, 2048px Shadow-Maps), kühles bläuliches Himmelslicht als Fill, exponentieller Höhen-Nebel und warmer Horizont im Himmelsverlauf.
+- **Alpine Beleuchtung**: Tiefstehende Wintersonne (warmes Licht, lange Schatten, 2048px Shadow-Maps), kühles bläuliches Himmelslicht als Fill, exponentieller Höhen-Nebel und warmer Horizont im Himmelsverlauf. Eine PMREM-Umgebung und ACES-Tonmapping verbessern PBR-Reflexe und Schatten.
+- **Rider-Realismus** (`models.js`, `game.js`): Die originale generische Beige-/Schwarz-Outfit-Variante mit roten Ski verwendet geschwindigkeitsabhängige Stoff-Falten und reflektierende Skibrillen-Gläser. Helm und Goggles folgen dem Kopf; es werden keine Referenzbilder, Gesichter oder Marken/Logos übernommen.
 - **Kamera-Dynamik** (`camera.js`): FOV erweitert sich mit Tempo (60° → 75°), subtile Camera-Shake auf unebenem Terrain abhängig von Speed, und Kurvenneigung (Roll) beim Lenken.
 - **Physikalisches Audio** (`audio.js`): Wind wird lauter und heller mit Tempo; Kanten-Geräusche wechseln je nach Untergrund – hartes Kratzen auf Eis (hohe Frequenz), mittiges Knirschen auf präparierter Piste, dumpfes Rauschen im Tiefschnee.
 

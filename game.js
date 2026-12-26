@@ -10,13 +10,13 @@ import {
   RAMP_SHOULDER,
 } from './physics.js';
 import { createCameraRig } from './camera.js';
-import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
+import { createWorld, PISTE_HALF_WIDTH, PISTE_OPTIONS, centerX, getPisteLabel } from './world.js';
 import { createAudio } from './audio.js';
-import { createMinimap } from './minimap.js';
+import { createMinimap, getNavigationInfo } from './minimap.js';
 import { createSnowMaterial, surfaceTypeAt } from './snow.js';
 import { createTrackSystem, createSnowSpray } from './effects.js';
 import { createCharacterRig } from './characters.js';
-import { attachRiderHeadEquipment, createModelInstance, fitModelToHeight, loadModelAssets, poseRiderModel, prepareRiderModel } from './models.js';
+import { attachRiderHeadEquipment, createModelInstance, createRiderAnimation, fitModelToHeight, loadModelAssets, poseRiderModel, prepareGoggleModel, prepareRiderModel } from './models.js';
 
 const MODE_TUNING = {
   ski: {
@@ -137,6 +137,7 @@ const minimapEl = document.querySelector('[data-minimap]');
 const mapOverlayEl = document.querySelector('[data-map-overlay]');
 const mapCloseEl = document.querySelector('[data-map-close]');
 const pisteLabelEl = document.querySelector('[data-piste-label]');
+const navigationEl = document.querySelector('[data-navigation]');
 const controlSchemeEl = document.querySelector('[data-control-scheme]');
 const controlSensitivityEl = document.querySelector('[data-control-sensitivity]');
 const sensitivityLabelEl = document.querySelector('[data-sensitivity-label]');
@@ -159,7 +160,8 @@ let currentMode = requestedMode === 'ski' || requestedMode === 'snowboard'
   : savedCharacter === 'ski' || savedCharacter === 'snowboard'
     ? savedCharacter
     : document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
-let currentPiste = query.get('piste') || 'park';
+const requestedPiste = query.get('piste');
+let currentPiste = PISTE_OPTIONS.some((option) => option.id === requestedPiste) ? requestedPiste : 'park';
 
 const audio = createAudio();
 document.addEventListener('keydown', () => audio.start(), { once: true });
@@ -311,10 +313,27 @@ const showError = (message) => {
 const start = (renderer, assets = {}) => {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#1a2a3e');
   scene.fog = new THREE.FogExp2('#2a3a52', 0.0035);
+
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  const environmentScene = new THREE.Scene();
+  environmentScene.background = new THREE.Color('#9ec4f0');
+  const environmentSun = new THREE.Mesh(
+    new THREE.SphereGeometry(20, 16, 8),
+    new THREE.MeshBasicMaterial({ color: '#ffd9a0' }),
+  );
+  environmentSun.position.set(-30, 20, -30);
+  environmentScene.add(environmentSun);
+  scene.environment = pmremGenerator.fromScene(environmentScene, 0.04).texture;
+  environmentSun.geometry.dispose();
+  environmentSun.material.dispose();
+  pmremGenerator.dispose();
 
   const skyGeometry = new THREE.SphereGeometry(420, 16, 12);
   const skyColors = [];
@@ -348,6 +367,8 @@ const start = (renderer, assets = {}) => {
   sun.shadow.camera.bottom = -50;
   sun.shadow.camera.far = 300;
   sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.02;
+  sun.shadow.radius = 3;
   scene.add(sun);
   scene.add(sun.target);
 
@@ -465,10 +486,17 @@ const start = (renderer, assets = {}) => {
   const pantsMaterial = new THREE.MeshStandardMaterial({ color: '#1a2433', roughness: 0.8 });
   const skinMaterial = new THREE.MeshStandardMaterial({ color: '#e8b48c', roughness: 0.6 });
   const helmetMaterial = new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: 0.35 });
-  const goggleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.2, metalness: 0.4 });
+  const goggleMaterial = new THREE.MeshPhysicalMaterial({
+    color: '#131923',
+    roughness: 0.06,
+    metalness: 0.85,
+    clearcoat: 1,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 2.2,
+  });
   const bootMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
 
-  const buildEquipment = (mode, target) => {
+  const buildEquipment = (mode, target, realistic = false) => {
     if (mode === 'snowboard') {
       if (assets.snowboard) {
         target.add(createModelInstance(assets.snowboard, {
@@ -495,14 +523,28 @@ const start = (renderer, assets = {}) => {
     }
     if (assets.ski) {
       for (const side of [-1, 1]) {
-        target.add(createModelInstance(assets.ski, {
+        const ski = createModelInstance(assets.ski, {
           rotation: [Math.PI / 2, 0, 0],
           dimensions: [0.16, 0.25, 2.1],
           position: [side * 0.18, 0.08, 0.05],
-        }));
+        });
+        if (realistic) {
+          ski.traverse((child) => {
+            if (!child.isMesh) return;
+            const materialIsArray = Array.isArray(child.material);
+            const materials = (materialIsArray ? child.material : [child.material]).filter(Boolean).map((material) => material.clone());
+            child.material = materialIsArray ? materials : materials[0];
+            for (const material of materials) {
+              material.color.set('#d83a3a');
+              material.roughness = 0.42;
+              material.needsUpdate = true;
+            }
+          });
+        }
+        target.add(ski);
       }
     } else {
-      const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
+      const skiMaterial = new THREE.MeshStandardMaterial({ color: realistic ? '#d83a3a' : '#131923', roughness: 0.5 });
       for (const side of [-1, 1]) {
         const ski = new THREE.Group();
         const skiMain = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 2.1), skiMaterial);
@@ -566,7 +608,7 @@ const start = (renderer, assets = {}) => {
         updateRiderAnimation = null;
       }
     }
-    buildEquipment(mode, player);
+    buildEquipment(mode, player, Boolean(realisticModel));
 
     const jacketMaterial = new THREE.MeshStandardMaterial({
       color: mode === 'ski' ? '#ff7a59' : '#2bd9c7',
@@ -662,6 +704,7 @@ const start = (renderer, assets = {}) => {
       }
       poseRiderModel(playerModel, mode);
       prepareRiderModel(playerModel, mode);
+      updateRiderAnimation = createRiderAnimation(playerModel, { clothFolds: Boolean(realisticModel) });
       rider.add(playerModel);
       if (assets.helmet) {
         const instance = createModelInstance(assets.helmet, {
@@ -671,9 +714,9 @@ const start = (renderer, assets = {}) => {
         headEquipment.push({ instance, offset: realisticModel ? [0, 0.10, 0.02] : [0, 0.13, -0.02] });
       }
       if (assets.goggles) {
-        const instance = createModelInstance(assets.goggles, {
+        const instance = prepareGoggleModel(createModelInstance(assets.goggles, {
           dimensions: [0.32, 0.14, 0.2],
-        });
+        }));
         rider.add(instance);
         headEquipment.push({ instance, offset: realisticModel ? [0, 0.04, 0.14] : [0, 0.11, 0.12] });
       }
@@ -798,7 +841,7 @@ const start = (renderer, assets = {}) => {
     }
 
     if (minimapEl) minimap = createMinimap(minimapEl, world, document.querySelector('[data-big-map]'));
-    if (pisteLabelEl) pisteLabelEl.textContent = piste === 'park' ? 'Snowpark' : 'Normale Piste';
+    if (pisteLabelEl) pisteLabelEl.textContent = getPisteLabel(piste);
   };
 
   buildPiste(currentPiste);
@@ -930,7 +973,8 @@ const start = (renderer, assets = {}) => {
   };
 
   const switchPiste = () => {
-    currentPiste = currentPiste === 'park' ? 'normal' : 'park';
+    const currentIndex = Math.max(0, PISTE_OPTIONS.findIndex((option) => option.id === currentPiste));
+    currentPiste = PISTE_OPTIONS[(currentIndex + 1) % PISTE_OPTIONS.length].id;
     buildPiste(currentPiste);
     reset();
   };
@@ -1253,7 +1297,9 @@ const start = (renderer, assets = {}) => {
       const switched = Math.cos(state.heading) < -0.3;
       speedEl.textContent = state.speed < -0.3 || switched ? `↩ ${kmh}` : String(kmh);
       timeEl.textContent = formatTime(state.time);
-      minimap?.draw(state);
+      const navigation = getNavigationInfo(state, world);
+      if (navigationEl) navigationEl.textContent = state.finished ? 'Ziel erreicht' : navigation.text;
+      minimap?.draw(state, navigation);
     }
 
     sky.position.copy(camera.position);

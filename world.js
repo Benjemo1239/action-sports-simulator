@@ -5,6 +5,75 @@ export const GATE_COUNT = 8;
 
 export const centerX = (z) => 45 * Math.sin(z * 0.008);
 
+export const PISTE_OPTIONS = [
+  { id: 'normal', label: 'Normale Piste' },
+  { id: 'park', label: 'Snowpark' },
+  { id: 'freestyle', label: 'Freestyle Park' },
+  { id: 'big-air', label: 'Big Air Park' },
+];
+
+const PARK_LAYOUTS = {
+  park: {
+    ramps: [
+      { z: 280, length: 10, width: 5, height: 1.2, offset: -4 },
+      { z: 430, length: 14, width: 6, height: 2.0, offset: 0 },
+      { z: 500, length: 10, width: 5, height: 1.4, offset: -5 },
+      { z: 700, length: 24, width: 8, height: 3.8, offset: 0 },
+      { z: 960, length: 18, width: 7, height: 1.1, offset: 0, profile: 'roller' },
+      { z: 1040, length: 12, width: 6, height: 1.8, offset: -3 },
+      { z: 1080, length: 12, width: 6, height: 1.8, offset: 4 },
+      { z: 1160, length: 20, width: 8, height: 1.4, offset: 0, profile: 'roller' },
+      { z: 1300, length: 16, width: 7, height: 2.6, offset: 3 },
+      { z: 1450, length: 10, width: 5, height: 1.4, offset: 0 },
+      { z: 1480, length: 12, width: 6, height: 2.0, offset: -4 },
+    ],
+    rails: [
+      { z: 560, length: 20, height: 0.9, offset: 0 },
+      { z: 820, length: 18, height: 0.9, offset: 4 },
+      { z: 900, length: 25, height: 1.1, offset: -2 },
+      { z: 1190, length: 18, height: 0.8, offset: 4 },
+      { z: 1240, length: 16, height: 0.9, offset: 0 },
+      { z: 1390, length: 12, height: 1.0, offset: -4 },
+    ],
+  },
+  freestyle: {
+    ramps: [
+      { z: 240, length: 12, width: 6, height: 1.5, offset: -3 },
+      { z: 360, length: 16, width: 7, height: 2.4, offset: 3 },
+      { z: 520, length: 20, width: 8, height: 3.0, offset: 0 },
+      { z: 680, length: 20, width: 7, height: 1.2, offset: -4, profile: 'roller' },
+      { z: 800, length: 22, width: 8, height: 2.0, offset: 0, profile: 'roller' },
+      { z: 980, length: 14, width: 7, height: 2.2, offset: 4 },
+      { z: 1120, length: 18, width: 8, height: 3.2, offset: -3 },
+      { z: 1280, length: 20, width: 8, height: 2.4, offset: 0 },
+      { z: 1420, length: 12, width: 6, height: 1.6, offset: 4 },
+    ],
+    rails: [
+      { z: 450, length: 18, height: 1.0, offset: 3 },
+      { z: 760, length: 22, height: 1.1, offset: -3 },
+      { z: 1060, length: 20, height: 1.0, offset: 0 },
+      { z: 1340, length: 16, height: 0.9, offset: 4 },
+    ],
+  },
+  'big-air': {
+    ramps: [
+      { z: 300, length: 20, width: 8, height: 2.8, offset: 0 },
+      { z: 520, length: 26, width: 9, height: 4.2, offset: -2 },
+      { z: 760, length: 18, width: 7, height: 1.4, offset: 3, profile: 'roller' },
+      { z: 940, length: 30, width: 10, height: 4.6, offset: 0 },
+      { z: 1200, length: 22, width: 8, height: 3.4, offset: 2 },
+      { z: 1400, length: 24, width: 9, height: 4.0, offset: -2 },
+    ],
+    rails: [
+      { z: 620, length: 24, height: 1.2, offset: 0 },
+      { z: 1100, length: 25, height: 1.1, offset: -3 },
+      { z: 1320, length: 18, height: 1.0, offset: 3 },
+    ],
+  },
+};
+
+export const getPisteLabel = (piste) => PISTE_OPTIONS.find((option) => option.id === piste)?.label ?? 'Snowpark';
+
 // Surface type based on world position:
 // 0 = groomed piste, 1 = ice patch, 2 = deep powder
 export const surfaceTypeAt = (x, z) => {
@@ -32,7 +101,9 @@ const ROCK_BLOCK = 210;
 const ROCK_LENGTH = 130;
 
 export const createWorld = (piste = 'park') => {
-  const isPark = piste === 'park';
+  const pisteId = piste === 'normal' ? 'normal' : PARK_LAYOUTS[piste] ? piste : 'park';
+  const isPark = pisteId !== 'normal';
+  const layout = isPark ? PARK_LAYOUTS[pisteId] : null;
   const trees = [];
   const rocks = [];
 
@@ -64,32 +135,8 @@ export const createWorld = (piste = 'park') => {
     }
   }
 
-  const ramps = isPark
-    ? [
-        { z: 280, length: 10, width: 5, height: 1.2, offset: -4 },
-        { z: 430, length: 14, width: 6, height: 2.0, offset: 0 },
-        { z: 500, length: 10, width: 5, height: 1.4, offset: -5 },
-        { z: 700, length: 24, width: 8, height: 3.8, offset: 0 },
-        { z: 960, length: 18, width: 7, height: 1.1, offset: 0, profile: 'roller' },
-        { z: 1040, length: 12, width: 6, height: 1.8, offset: -3 },
-        { z: 1080, length: 12, width: 6, height: 1.8, offset: 4 },
-        { z: 1160, length: 20, width: 8, height: 1.4, offset: 0, profile: 'roller' },
-        { z: 1300, length: 16, width: 7, height: 2.6, offset: 3 },
-        { z: 1450, length: 10, width: 5, height: 1.4, offset: 0 },
-        { z: 1480, length: 12, width: 6, height: 2.0, offset: -4 },
-      ].map(placeOnPiste)
-    : [];
-
-  const rails = isPark
-    ? [
-        { z: 560, length: 20, height: 0.9, offset: 0 },
-        { z: 820, length: 18, height: 0.9, offset: 4 },
-        { z: 900, length: 25, height: 1.1, offset: -2 },
-        { z: 1190, length: 18, height: 0.8, offset: 4 },
-        { z: 1240, length: 16, height: 0.9, offset: 0 },
-        { z: 1390, length: 12, height: 1.0, offset: -4 },
-      ].map(placeOnPiste)
-    : [];
+  const ramps = isPark ? layout.ramps.map(placeOnPiste) : [];
+  const rails = isPark ? layout.rails.map(placeOnPiste) : [];
 
   if (isPark) {
     for (const rail of rails) {
@@ -97,5 +144,5 @@ export const createWorld = (piste = 'park') => {
     }
   }
 
-  return { trees, rocks, gates, ramps, rails, piste };
+  return { trees, rocks, gates, ramps, rails, piste: pisteId };
 };

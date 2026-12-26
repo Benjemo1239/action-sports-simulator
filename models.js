@@ -201,12 +201,14 @@ export const attachRiderHeadEquipment = (rider, model, equipment) => {
     head.attach(instance);
   }
 };
-export const createRiderAnimation = (model) => {
+export const createRiderAnimation = (model, { clothFolds = false } = {}) => {
   const entries = [];
   model.traverse((child) => {
     if (!child.isMesh) return;
-    const materialIsArray = Array.isArray(child.material);
-    const materials = (materialIsArray ? child.material : [child.material]).filter(Boolean).map((material) => {
+    if (!child.userData.riderBaseMaterial) child.userData.riderBaseMaterial = child.material;
+    const baseMaterial = child.userData.riderBaseMaterial;
+    const materialIsArray = Array.isArray(baseMaterial);
+    const materials = (materialIsArray ? baseMaterial : [baseMaterial]).filter(Boolean).map((material) => {
       const cloned = material.clone();
       const uniforms = {
         time: { value: 0 },
@@ -217,17 +219,42 @@ export const createRiderAnimation = (model) => {
         if (previousCompile) previousCompile.call(cloned, shader, renderer);
         shader.uniforms.uRiderTime = uniforms.time;
         shader.uniforms.uRiderSpeed = uniforms.speed;
-        shader.vertexShader = `uniform float uRiderTime;\nuniform float uRiderSpeed;\n${shader.vertexShader}`;
-        shader.vertexShader = shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-          float riderClothMask = smoothstep(-0.15, 0.15, position.y) * (1.0 - smoothstep(0.45, 0.72, position.y));
-          float riderFlutter = sin(position.y * 28.0 + position.x * 17.0 + uRiderTime * 14.0) * 0.018 * uRiderSpeed * riderClothMask;
-          transformed.x += riderFlutter;
-          transformed.z += riderFlutter * 0.65;`,
-        );
+        shader.vertexShader = `uniform float uRiderTime;\nuniform float uRiderSpeed;\n${clothFolds ? 'varying vec3 vRiderClothPosition;\n' : ''}${shader.vertexShader}`;
+        if (clothFolds) {
+          shader.vertexShader = shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+            float riderClothMask = smoothstep(0.25, 0.45, position.y) * (1.0 - smoothstep(1.45, 1.65, position.y));
+            float riderFold = sin(position.y * 42.0 + position.x * 19.0 + position.z * 13.0) * 0.006
+              + sin(position.y * 83.0 - position.x * 11.0) * 0.003;
+            float riderFlutter = sin(uRiderTime * 12.0 + position.y * 25.0 + position.x * 8.0) * 0.004 * uRiderSpeed;
+            transformed += normal * (riderFold + riderFlutter) * riderClothMask * (0.35 + uRiderSpeed * 0.65);
+            vRiderClothPosition = position;`,
+          );
+          shader.fragmentShader = `varying vec3 vRiderClothPosition;\nuniform float uRiderSpeed;\n${shader.fragmentShader}`;
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <normal_fragment_maps>',
+            `#include <normal_fragment_maps>
+            {
+              float riderClothMask = smoothstep(0.25, 0.45, vRiderClothPosition.y) * (1.0 - smoothstep(1.45, 1.65, vRiderClothPosition.y));
+              float riderFold = sin(vRiderClothPosition.y * 42.0 + vRiderClothPosition.x * 19.0 + vRiderClothPosition.z * 13.0);
+              vec3 riderFoldNormal = vec3(cos(vRiderClothPosition.y * 42.0 + vRiderClothPosition.x * 19.0) * 0.06, 0.0, sin(vRiderClothPosition.y * 42.0 + vRiderClothPosition.z * 13.0) * 0.06);
+              riderFoldNormal *= riderClothMask * (0.35 + uRiderSpeed * 0.65);
+              normal = normalize(normal + (viewMatrix * vec4(riderFoldNormal, 0.0)).xyz);
+            }`,
+          );
+        } else {
+          shader.vertexShader = shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+            float riderClothMask = smoothstep(-0.15, 0.15, position.y) * (1.0 - smoothstep(0.45, 0.72, position.y));
+            float riderFlutter = sin(position.y * 28.0 + position.x * 17.0 + uRiderTime * 14.0) * 0.018 * uRiderSpeed * riderClothMask;
+            transformed.x += riderFlutter;
+            transformed.z += riderFlutter * 0.65;`,
+          );
+        }
       };
-      cloned.customProgramCacheKey = () => 'rider-cloth-flutter-v1';
+      cloned.customProgramCacheKey = () => clothFolds ? 'rider-cloth-folds-v2' : 'rider-cloth-flutter-v1';
       cloned.needsUpdate = true;
       entries.push({ uniforms });
       return cloned;
@@ -241,6 +268,29 @@ export const createRiderAnimation = (model) => {
     }
   };
 };
+
+export const prepareGoggleModel = (model) => {
+  model.traverse((child) => {
+    if (!child.isMesh) return;
+    const materialIsArray = Array.isArray(child.material);
+    const materials = (materialIsArray ? child.material : [child.material]).filter(Boolean).map((material) => {
+      const prepared = material.clone();
+      prepared.metalness = 0.85;
+      prepared.roughness = 0.06;
+      prepared.envMapIntensity = 2.2;
+      if ('clearcoat' in prepared) {
+        prepared.clearcoat = 1;
+        prepared.clearcoatRoughness = 0.04;
+      }
+      prepared.needsUpdate = true;
+      return prepared;
+    });
+    child.material = materialIsArray ? materials : materials[0];
+    child.castShadow = true;
+    child.receiveShadow = true;
+  });
+  return model;
+};
 export const prepareRiderModel = (model, mode) => {
   model.traverse((child) => {
     if (!child.isMesh) return;
@@ -248,15 +298,18 @@ export const prepareRiderModel = (model, mode) => {
       const materialIsArray = Array.isArray(child.material);
       const materials = (materialIsArray ? child.material : [child.material]).filter(Boolean);
       const prepared = materials.map((material) => material.clone());
-      child.material = materialIsArray ? prepared : prepared[0];
+      child.userData.riderBaseMaterial = materialIsArray ? prepared : prepared[0];
+      child.material = child.userData.riderBaseMaterial;
       child.userData.riderMaterialsPrepared = true;
     }
-    const materials = Array.isArray(child.material) ? child.material : [child.material];
+    const baseMaterial = child.userData.riderBaseMaterial ?? child.material;
+    const materials = Array.isArray(baseMaterial) ? baseMaterial : [baseMaterial];
     for (const material of materials.filter(Boolean)) {
       if (material.name === 'Purple') material.color.set(mode === 'ski' ? '#ff7a59' : '#2bd9c7');
       if (material.name === 'LightBlue') material.color.set('#1a2433');
       if (!material.map) material.roughness = 0.75;
     }
+    child.material = baseMaterial;
     child.castShadow = true;
     child.receiveShadow = true;
   });

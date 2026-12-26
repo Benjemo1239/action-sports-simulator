@@ -45,4 +45,4 @@ Die Modelle wurden für Größe, Ausrichtung und Integration im Spiel angepasst.
 - Casual Man: https://grab3d.com/models/characters/man/
 - Lizenz: https://grab3d.com/license/ (CC0 1.0)
 
-Beide Modelle enthalten ein Skelett, PBR-Texturen sowie Walk/Run-Animationen. Für den Webbereich wurden sie mit glTF Transform optimiert (Geometrie reduziert, Texturen auf 1024 px begrenzt); Skelett und Animationen bleiben erhalten. Die ursprünglichen Modelle bleiben als Fallback im Projekt.
+Beide Modelle enthalten ein Skelett, PBR-Texturen sowie Walk/Run-Animationen. Für den Webbereich wurden sie mit glTF Transform optimiert (Geometrie reduziert, Texturen auf 1024 px begrenzt); Skelett und Animationen bleiben erhalten. Die ursprünglichen Modelle bleiben als Fallback im Projekt. Die Beige-/Schwarz-Farbvariante und die roten Ski sind eine originale, generische Anpassung; es werden keine Referenzbilder, Gesichter oder Marken/Logos übernommen.
