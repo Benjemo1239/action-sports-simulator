@@ -16,7 +16,7 @@ import { createMinimap } from './minimap.js';
 import { createSnowMaterial, surfaceTypeAt } from './snow.js';
 import { createTrackSystem, createSnowSpray } from './effects.js';
 import { createCharacterRig } from './characters.js';
-import { attachRiderHeadEquipment, createModelInstance, createRiderAnimation, fitModelToHeight, loadModelAssets, poseRiderModel, prepareRiderModel } from './models.js';
+import { attachRiderHeadEquipment, createModelInstance, fitModelToHeight, loadModelAssets, poseRiderModel, prepareRiderModel } from './models.js';
 
 const MODE_TUNING = {
   ski: {
@@ -461,10 +461,6 @@ const start = (renderer, assets = {}) => {
   let playerMixer = null;
   let updateRiderAnimation = null;
   let riderAnimationTime = 0;
-  if (playerModel && assets.rider.animations?.length) {
-    playerMixer = new THREE.AnimationMixer(playerModel);
-    playerMixer.clipAction(assets.rider.animations[0]).play();
-  }
 
   const pantsMaterial = new THREE.MeshStandardMaterial({ color: '#1a2433', roughness: 0.8 });
   const skinMaterial = new THREE.MeshStandardMaterial({ color: '#e8b48c', roughness: 0.6 });
@@ -534,46 +530,41 @@ const start = (renderer, assets = {}) => {
     updateRiderAnimation = null;
     characterRig = null;
 
-    try {
-      const rig = createCharacterRig(mode);
-      characterRig = rig;
-      player = rig.group;
-      rider = rig.body;
-      rig.equipment.visible = false;
-      equipmentOverlay = new THREE.Group();
-      buildEquipment(mode, equipmentOverlay);
-      equipmentOverlay.visible = false;
-      player.add(equipmentOverlay);
-      updateRiderAnimation = rig.update;
-      player.rotation.order = 'YXZ';
-      scene.add(player);
-      return;
-    } catch {
-      characterRig = null;
-      player = new THREE.Group();
-      rider = new THREE.Group();
-      equipmentOverlay = null;
-      updateRiderAnimation = null;
+    const completeModel = mode === 'ski' ? assets.skierCharacter : assets.snowboarderCharacter;
+    const realisticModel = mode === 'ski' ? assets.skierRealistic : assets.snowboarderRealistic;
+    const modelAsset = realisticModel || assets.rider || completeModel;
+    playerModel = modelAsset?.scene || null;
+    if (playerMixer) {
+      playerMixer.stopAllAction();
+      playerMixer = null;
+    }
+    if (playerModel && modelAsset === assets.rider && assets.rider.animations?.length) {
+      playerMixer = new THREE.AnimationMixer(playerModel);
+      playerMixer.clipAction(assets.rider.animations[0]).play();
     }
 
-    const completeModel = mode === 'ski' ? assets.skierCharacter : assets.snowboarderCharacter;
-    if (completeModel) {
-      const completeInstance = createModelInstance(completeModel, {
-        target: { axis: 'y', value: 1.8 },
-        anchor: 'bottom',
-      });
-      rider.add(completeInstance);
-      updateRiderAnimation = createRiderAnimation(completeInstance);
-      equipmentOverlay = new THREE.Group();
-      buildEquipment(mode, equipmentOverlay);
-      player.add(equipmentOverlay);
-      player.add(rider);
-      player.rotation.order = 'YXZ';
-      player.traverse((child) => {
-        if (child.isMesh) child.castShadow = true;
-      });
-      scene.add(player);
-      return;
+    if (!playerModel) {
+      try {
+        const rig = createCharacterRig(mode);
+        characterRig = rig;
+        player = rig.group;
+        rider = rig.body;
+        rig.equipment.visible = false;
+        equipmentOverlay = new THREE.Group();
+        buildEquipment(mode, equipmentOverlay);
+        equipmentOverlay.visible = false;
+        player.add(equipmentOverlay);
+        updateRiderAnimation = rig.update;
+        player.rotation.order = 'YXZ';
+        scene.add(player);
+        return;
+      } catch {
+        characterRig = null;
+        player = new THREE.Group();
+        rider = new THREE.Group();
+        equipmentOverlay = null;
+        updateRiderAnimation = null;
+      }
     }
     buildEquipment(mode, player);
 
@@ -677,19 +668,19 @@ const start = (renderer, assets = {}) => {
           target: { axis: 'y', value: 0.32 },
         });
         rider.add(instance);
-        headEquipment.push({ instance, offset: [0, 0.13, -0.02] });
+        headEquipment.push({ instance, offset: realisticModel ? [0, 0.10, 0.02] : [0, 0.13, -0.02] });
       }
       if (assets.goggles) {
         const instance = createModelInstance(assets.goggles, {
           dimensions: [0.32, 0.14, 0.2],
         });
         rider.add(instance);
-        headEquipment.push({ instance, offset: [0, 0.11, 0.12] });
+        headEquipment.push({ instance, offset: realisticModel ? [0, 0.04, 0.14] : [0, 0.11, 0.12] });
       }
       if (mode === 'ski' && assets.poles) {
         rider.add(createModelInstance(assets.poles, {
           dimensions: [0.34, 1.15, 0.25],
-          position: [0, 0.575, 0.23],
+          position: realisticModel ? [0, 0.575, 0.38] : [0, 0.575, 0.23],
         }));
       }
     }
