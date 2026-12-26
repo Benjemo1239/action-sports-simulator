@@ -468,7 +468,7 @@ const start = (renderer, assets = {}) => {
   const goggleMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.2, metalness: 0.4 });
   const bootMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
 
-  const buildEquipment = (mode, target) => {
+  const buildEquipment = (mode, target, realistic = false) => {
     if (mode === 'snowboard') {
       if (assets.snowboard) {
         target.add(createModelInstance(assets.snowboard, {
@@ -495,14 +495,28 @@ const start = (renderer, assets = {}) => {
     }
     if (assets.ski) {
       for (const side of [-1, 1]) {
-        target.add(createModelInstance(assets.ski, {
+        const ski = createModelInstance(assets.ski, {
           rotation: [Math.PI / 2, 0, 0],
           dimensions: [0.16, 0.25, 2.1],
           position: [side * 0.18, 0.08, 0.05],
-        }));
+        });
+        if (realistic) {
+          ski.traverse((child) => {
+            if (!child.isMesh) return;
+            const materialIsArray = Array.isArray(child.material);
+            const materials = (materialIsArray ? child.material : [child.material]).filter(Boolean).map((material) => material.clone());
+            child.material = materialIsArray ? materials : materials[0];
+            for (const material of materials) {
+              material.color.set('#d83a3a');
+              material.roughness = 0.42;
+              material.needsUpdate = true;
+            }
+          });
+        }
+        target.add(ski);
       }
     } else {
-      const skiMaterial = new THREE.MeshStandardMaterial({ color: '#131923', roughness: 0.5 });
+      const skiMaterial = new THREE.MeshStandardMaterial({ color: realistic ? '#d83a3a' : '#131923', roughness: 0.5 });
       for (const side of [-1, 1]) {
         const ski = new THREE.Group();
         const skiMain = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 2.1), skiMaterial);
@@ -566,7 +580,7 @@ const start = (renderer, assets = {}) => {
         updateRiderAnimation = null;
       }
     }
-    buildEquipment(mode, player);
+    buildEquipment(mode, player, Boolean(realisticModel));
 
     const jacketMaterial = new THREE.MeshStandardMaterial({
       color: mode === 'ski' ? '#ff7a59' : '#2bd9c7',
