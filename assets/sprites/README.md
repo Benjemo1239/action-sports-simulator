@@ -19,3 +19,5 @@ Initial artwork for review. All character sprites are transparent **256 × 256 p
 - `snowboarder_trick.png`
 
 `preview.png` is only a review contact sheet and is not loaded by the game.
+
+The game loads these images through `sprites.js`. Missing or failed images fall back to a colored rectangle instead of stopping the game.

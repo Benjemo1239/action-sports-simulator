@@ -44,9 +44,9 @@ Der Snowboard-Prototyp liegt unter [snowboard.html](snowboard.html). Ski und Sno
 
 Die Startseite enthält eine lokale Rider-Auswahl für **Freeskier** und **Snowboarder**. Die Auswahl wird unter `ass-preferred-character` gespeichert und wählt beim Öffnen des Prototypen den entsprechenden Modus; ein expliziter `mode`-Parameter hat Vorrang.
 
-Beide Rider werden artikuliert in `characters.js` aufgebaut: baggy Schneehosen, Oversized-Hoodies bzw. Anoraks in Neon-Orange/Schwarz beziehungsweise Türkis/Lila, Helm oder Beanie, reflektierende Goggles, Bandana sowie flatternde Schal- und Hoodie-Bänder. Freeskier fahren ohne Stöcke auf zwei breiten Twin-Tip-Skiern mit locker gespreizter Haltung; Snowboarder stehen seitlich auf einem bunten Freestyle-Board mit gebeugten Knien und Vorderarm in Fahrtrichtung.
+Beide Rider verwenden in `characters.js` und `sprites.js` zustandsabhängige PNG-Sprites aus `assets/sprites/`: Geradeaus, Links kurven, Rechts kurven, Sprung und Trick haben jeweils eigene 256 × 256-Pixel-Bilder für Freeskier und Snowboarder. Third Person zeigt das Sprite einschließlich Ski oder Board; First Person blendet den Körper aus und zeigt stattdessen das 3D-Equipment. Fehlt eine Bilddatei oder kann sie nicht geladen werden, bleibt ein farbiges Rechteck als Fallback sichtbar, ohne das Spiel zu stoppen.
 
-Kurven lassen den Oberkörper und das Board lehnen; beim Snowboard entsteht ein sichtbarer Powerslide. In der Luft ziehen die Beine für Grabs an, Spins und Flips werden über die vorhandene Physik gedreht. Gelandete Tricks geben Bonuspunkte im HUD – unter anderem für 360°-Spins, Flips, Grabs und Rail-Slides. First-Person blendet weiterhin nur den Körper aus, während Ski beziehungsweise Board sichtbar bleiben.
+Kurven wählen das passende Links-/Rechts-Sprite; in der Luft werden Sprung- und Trick-Sprites verwendet. Spins und Flips werden über die vorhandene Physik gedreht. Gelandete Tricks geben Bonuspunkte im HUD – unter anderem für 360°-Spins, Flips, Grabs und Rail-Slides.
 
 ## Visueller & physikalischer Realismus
 
@@ -86,7 +86,8 @@ Anschließend [http://127.0.0.1:8000](http://127.0.0.1:8000) im Browser öffnen.
 - `game.js`: Gemeinsames Spiel für Ski und Snowboard mit Modus-Wechsel (Taste `M` oder Pause-Menü)
 - `physics.js`: Physik (Kräfte, Hang, Reibung) mit optionalem Tuning pro Sportart
 - `camera.js`: First-/Third-Person-Kamera mit sanftem Perspektivwechsel, FOV-Dynamik, Shake und Kurvenneigung
-- `characters.js`: Artikulierte Freeskier-/Snowboarder-Rigs, Outfits, Equipment und Freestyle-Posen
+- `characters.js`: Freeskier-/Snowboarder-Rigs mit Sprite-Körper und Equipment
+- `sprites.js`: Zustandsladen der PNG-Sprites und farbiges Fallback bei fehlenden Bildern
 - `world.js`: Generiert die Strecke mit freier Piste und Wald-/Felsengebieten, definiert Oberflächen-Typen
 - `snow.js`: PBR-Schnee-Shader (Subsurface Scattering, Sparkle, Oberflächen-Mix)
 - `effects.js`: Dynamische Skispuren und Schnee-Partikel-System

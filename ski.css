@@ -423,7 +423,7 @@
   left: 50%;
   bottom: 184px;
   z-index: 10;
-  display: grid;
+  display: none;
   grid-template-columns: repeat(2, auto);
   gap: 8px;
   transform: translateX(-50%);
@@ -480,6 +480,7 @@
 
   .trick-controls {
     bottom: 190px;
+    display: grid;
     width: min(300px, calc(100vw - 32px));
     grid-template-columns: repeat(2, minmax(76px, 1fr));
   }

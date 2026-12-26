@@ -526,6 +526,7 @@ const start = (renderer, assets = {}) => {
       trickControlsEl.hidden = false;
       trickControlsEl.setAttribute('aria-label', mode === 'ski' ? 'Ski-Tricks' : 'Snowboard-Tricks');
     }
+    if (characterRig?.sprite) characterRig.sprite.dispose();
     if (player) scene.remove(player);
     player = new THREE.Group();
     rider = new THREE.Group();
@@ -538,7 +539,11 @@ const start = (renderer, assets = {}) => {
       characterRig = rig;
       player = rig.group;
       rider = rig.body;
-      equipmentOverlay = rig.equipment;
+      rig.equipment.visible = false;
+      equipmentOverlay = new THREE.Group();
+      buildEquipment(mode, equipmentOverlay);
+      equipmentOverlay.visible = false;
+      player.add(equipmentOverlay);
       updateRiderAnimation = rig.update;
       player.rotation.order = 'YXZ';
       scene.add(player);
@@ -1184,6 +1189,7 @@ const start = (renderer, assets = {}) => {
         player.rotation.y = state.heading;
       }
       rider.visible = cameraBlend < 0.5;
+      if (equipmentOverlay) equipmentOverlay.visible = cameraBlend >= 0.5;
       const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
       const steerAuthority = Math.min(Math.abs(state.speed) / 6, 1);
       player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);
