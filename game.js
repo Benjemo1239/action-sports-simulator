@@ -677,10 +677,10 @@ const start = (renderer, assets = {}) => {
         rider.add(instance);
         headEquipment.push({ instance, offset: realisticModel ? [0, 0.04, 0.14] : [0, 0.11, 0.12] });
       }
-      if (mode === 'ski' && assets.poles) {
+      if (mode === 'ski' && assets.poles && !realisticModel) {
         rider.add(createModelInstance(assets.poles, {
           dimensions: [0.34, 1.15, 0.25],
-          position: realisticModel ? [0, 0.575, 0.38] : [0, 0.575, 0.23],
+          position: [0, 0.575, 0.23],
         }));
       }
     }

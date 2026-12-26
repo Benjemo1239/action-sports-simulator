@@ -41,7 +41,7 @@ export const createSnowMaterial = (options = {}) => {
       #ifdef USE_INSTANCING
         snowLocalPosition = instanceMatrix * snowLocalPosition;
       #endif
-      vSnowWorldPosition = ( modelMatrix * snowLocalPosition ).xyz`,
+      vSnowWorldPosition = ( modelMatrix * snowLocalPosition ).xyz;`,
     );
     shader.vertexShader = 'varying vec3 vSnowWorldPosition;\n' + shader.vertexShader;
 
@@ -132,7 +132,7 @@ export const createSnowMaterial = (options = {}) => {
       // Groove valleys are slightly rougher than the groomed ribs.
       float grooveMask = snowGrooveMask(snowGroomedMask);
       float grooveValley = 0.5 - 0.5 * sin(snowGrooveLane(vSnowWorldPosition.xz) * 15.7079633);
-      roughnessFactor = clamp(roughnessFactor + grooveValley * grooveMask * 0.12, 0.05, 1.0)`,
+      roughnessFactor = clamp(roughnessFactor + grooveValley * grooveMask * 0.12, 0.05, 1.0);`,
     );
 
     // Micro-normal perturbation for sparkle + surface detail
