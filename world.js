@@ -5,6 +5,16 @@ export const GATE_COUNT = 8;
 
 export const centerX = (z) => 45 * Math.sin(z * 0.008);
 
+// Surface type based on world position:
+// 0 = groomed piste, 1 = ice patch, 2 = deep powder
+export const surfaceTypeAt = (x, z) => {
+  const onPiste = Math.abs(x - centerX(z)) < PISTE_HALF_WIDTH;
+  if (!onPiste) return 2;
+  const iceNoise = Math.sin(x * 0.8 + z * 0.3) * Math.cos(z * 0.5 - x * 0.2);
+  if (iceNoise > 0.82) return 1;
+  return 0;
+};
+
 const placeOnPiste = (feature) => {
   const offset = feature.offset ?? 0;
   return {

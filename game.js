@@ -13,6 +13,8 @@ import { createCameraRig } from './camera.js';
 import { createWorld, PISTE_HALF_WIDTH, centerX } from './world.js';
 import { createAudio } from './audio.js';
 import { createMinimap } from './minimap.js';
+import { createSnowMaterial, surfaceTypeAt } from './snow.js';
+import { createTrackSystem, createSnowSpray } from './effects.js';
 import { attachRiderHeadEquipment, createModelInstance, createRiderAnimation, fitModelToHeight, loadModelAssets, poseRiderModel, prepareRiderModel } from './models.js';
 
 const MODE_TUNING = {
@@ -285,17 +287,17 @@ const start = (renderer, assets = {}) => {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0e1622');
-  scene.fog = new THREE.Fog('#0e1622', 70, 340);
+  scene.background = new THREE.Color('#1a2a3e');
+  scene.fog = new THREE.FogExp2('#2a3a52', 0.0035);
 
   const skyGeometry = new THREE.SphereGeometry(420, 16, 12);
   const skyColors = [];
   const skyPositions = skyGeometry.attributes.position;
-  const skyTop = new THREE.Color('#2a4a7a');
-  const skyBottom = new THREE.Color('#0e1622');
+  const skyTop = new THREE.Color('#3a5a8a');
+  const skyBottom = new THREE.Color('#c47a4a'); // warm horizon from low sun
   for (let i = 0; i < skyPositions.count; i += 1) {
     const t = Math.max(0, skyPositions.getY(i) / 420);
-    const color = skyBottom.clone().lerp(skyTop, t);
+    const color = skyBottom.clone().lerp(skyTop, Math.pow(t, 0.6));
     skyColors.push(color.r, color.g, color.b);
   }
   skyGeometry.setAttribute('color', new THREE.Float32BufferAttribute(skyColors, 3));
@@ -308,18 +310,25 @@ const start = (renderer, assets = {}) => {
   const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
   const cameraRig = createCameraRig(camera);
 
-  scene.add(new THREE.HemisphereLight('#bcd7ff', '#2a3542', 1.1));
-  const sun = new THREE.DirectionalLight('#ffe8c4', 1.6);
-  sun.position.set(-80, 120, -60);
+  // Alpine lighting: low winter sun, cool sky bounce
+  scene.add(new THREE.HemisphereLight('#9ec4f0', '#3a4a5e', 0.7));
+  const sun = new THREE.DirectionalLight('#ffd9a0', 2.2);
+  sun.position.set(-120, 40, -80); // low sun angle for long shadows
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -40;
-  sun.shadow.camera.right = 40;
-  sun.shadow.camera.top = 40;
-  sun.shadow.camera.bottom = -40;
-  sun.shadow.camera.far = 250;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -50;
+  sun.shadow.camera.right = 50;
+  sun.shadow.camera.top = 50;
+  sun.shadow.camera.bottom = -50;
+  sun.shadow.camera.far = 300;
+  sun.shadow.bias = -0.0003;
   scene.add(sun);
   scene.add(sun.target);
+
+  // Cool fill light from the sky opposite the sun
+  const fillLight = new THREE.DirectionalLight('#6a8ab8', 0.3);
+  fillLight.position.set(80, 60, 40);
+  scene.add(fillLight);
 
   const terrainGeometry = new THREE.PlaneGeometry(TERRAIN.width, TERRAIN.length, 80, 420);
   terrainGeometry.rotateX(-Math.PI / 2);
@@ -329,12 +338,14 @@ const start = (renderer, assets = {}) => {
     terrainPositions.setY(i, terrainHeight(terrainPositions.getX(i), terrainPositions.getZ(i)));
   }
   terrainGeometry.computeVertexNormals();
-  const terrain = new THREE.Mesh(
-    terrainGeometry,
-    new THREE.MeshStandardMaterial({ color: '#dfe9f2', roughness: 0.9 }),
-  );
+  const snow = createSnowMaterial();
+  const terrain = new THREE.Mesh(terrainGeometry, snow.material);
   terrain.receiveShadow = true;
   scene.add(terrain);
+
+  // Snow spray + track effects
+  const trackSystem = createTrackSystem(scene);
+  const snowSpray = createSnowSpray(scene);
 
   const baseWorld = createWorld('park');
   const obstacles = [];
@@ -644,7 +655,8 @@ const start = (renderer, assets = {}) => {
 
   buildPlayer(currentMode);
 
-  const rampMaterial = new THREE.MeshStandardMaterial({ color: '#f0f6fb', roughness: 0.9, side: THREE.DoubleSide });
+  const rampSnow = createSnowMaterial({ color: '#f0f6fc', roughness: 0.8, side: THREE.DoubleSide });
+  const rampMaterial = rampSnow.material;
   const railMaterial = new THREE.MeshStandardMaterial({ color: '#e84a1a', roughness: 0.4, metalness: 0.3 });
   const rockMaterial = new THREE.MeshStandardMaterial({ color: '#6b7683', roughness: 1, flatShading: true });
   const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
@@ -854,6 +866,8 @@ const start = (renderer, assets = {}) => {
     trickEl.classList.remove('is-visible');
     clearInput();
     toggleMap(false);
+    trackSystem.clear();
+    snowSpray.clear();
     cameraRig.reset(state, cameraBlend);
   };
 
@@ -1093,7 +1107,7 @@ const start = (renderer, assets = {}) => {
         terrainHeight(state.x, state.z) + state.yOffset,
         state.z - Math.cos(state.heading) * 1.2 * stunVisual,
       );
-      sun.position.set(state.x - 60, player.position.y + 90, state.z - 40);
+      sun.position.set(state.x - 100, player.position.y + 35, state.z - 60);
       sun.target.position.set(state.x, player.position.y, state.z);
       if (state.airborne) {
         player.rotation.x = state.flip;
@@ -1119,10 +1133,43 @@ const start = (renderer, assets = {}) => {
         button.hidden = grinding && index > 1;
       });
 
-      cameraRig.update(state, dt, cameraBlend);
+      cameraRig.update(state, dt, cameraBlend, input);
+
+      // --- Snow shader time + sun direction ---
+      const elapsed = clock.elapsedTime;
+      snow.update(elapsed);
+      rampSnow.update(elapsed);
+      sun.getWorldPosition(new THREE.Vector3());
+      const sunDir = sun.position.clone().sub(sun.target.position).normalize();
+      snow.setSunDirection(sunDir);
+      rampSnow.setSunDirection(sunDir);
+
+      // --- Tracks & snow spray ---
+      trackSystem.update(state, dt, currentMode);
+      const surfaceType = surfaceTypeAt(state.x, state.z);
+      const grounded = !state.airborne && !state.grinding && state.stun <= 0;
+      const speed = Math.abs(state.speed);
+      if (grounded && speed > 3) {
+        const sinH = Math.sin(state.heading);
+        const cosH = Math.cos(state.heading);
+        const carveIntensity = Math.abs(steerInput) * speed * 0.15;
+        const brakeIntensity = input.brake ? speed * 0.25 : 0;
+        const sprayAmount = Math.min(Math.floor((carveIntensity + brakeIntensity) * dt * 60), 4);
+        if (sprayAmount > 0) {
+          const backX = state.x - sinH * 0.4;
+          const backZ = state.z - cosH * 0.4;
+          const backY = terrainHeight(backX, backZ) + 0.1;
+          snowSpray.spawn(
+            backX, backY, backZ,
+            -sinH * speed * 0.15, 1.2, -cosH * speed * 0.15,
+            surfaceType, sprayAmount,
+          );
+        }
+      }
+      snowSpray.update(dt);
 
       gatesEl.textContent = world.gates.length ? `${state.gatesPassed}/${world.gates.length}` : '—';
-      audio.update(state.speed, steerInput, !state.airborne && !state.grinding && state.stun <= 0);
+      audio.update(state.speed, steerInput, grounded, surfaceType);
       if (!state.lastTrick) {
         lastShownTrick = null;
       } else if (state.lastTrick !== lastShownTrick) {
