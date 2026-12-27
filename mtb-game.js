@@ -1,4 +1,3 @@
-
 import * as THREE from "three";
 import { createRiderState, updateRider } from "./mtb-physics.js";
 import { createWorld } from "./mtb-world.js";
@@ -248,7 +247,6 @@ rod(
 function pose() {
   bike.position.set(state.x, state.y, state.z);
 
-  // Wichtig: Modell zeigt in Richtung der tatsächlichen Bewegung
   bike.rotation.set(
     0,
     -state.heading,
@@ -304,15 +302,16 @@ function readKeys() {
     keys.has("Space") ||
     touchInput.brake;
 
+  // Lenkung umgedreht
   input.left =
-    keys.has("KeyA") ||
-    keys.has("ArrowLeft") ||
-    touchInput.left;
-
-  input.right =
     keys.has("KeyD") ||
     keys.has("ArrowRight") ||
     touchInput.right;
+
+  input.right =
+    keys.has("KeyA") ||
+    keys.has("ArrowLeft") ||
+    touchInput.left;
 }
 
 // Touch-Steuerung
