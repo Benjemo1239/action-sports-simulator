@@ -1,7 +1,4 @@
 
-// MTB Physics – upgraded simulation
-// Bikes: downhill, enduro, dirtjump
-
 export const BIKE_CONFIGS = {
   downhill: {
     label: "Downhill",
@@ -225,7 +222,7 @@ export function updateRider(
 
   const bike = getBikeConfig(state.bikeType);
 
-  // Steering: left and right are intentionally correct.
+  // LEFT = left, RIGHT = right
   const targetSteer =
     (input.left ? 1 : 0) -
     (input.right ? 1 : 0);
@@ -276,7 +273,6 @@ export function updateRider(
 
   const gravityAlongTrail = slope * 9.81 * 0.48;
 
-  // Acceleration and braking.
   state.speed +=
     throttle * bike.acceleration * step;
 
@@ -305,7 +301,6 @@ export function updateRider(
     bike.maxSpeed
   );
 
-  // Steering behaviour changes with speed and bike type.
   const speedFactor = clamp(state.speed / 9, 0, 1);
 
   const steerRate =
@@ -337,14 +332,12 @@ export function updateRider(
     step
   );
 
-  // Move the bike.
   const moveX = Math.sin(state.heading);
   const moveZ = -Math.cos(state.heading);
 
   state.x += moveX * state.speed * step;
   state.z += moveZ * state.speed * step;
 
-  // Sample terrain beneath both wheels again.
   const newFrontGround = sampleGround(
     world,
     state.x + moveX * probeDistance,
