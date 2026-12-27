@@ -1,0 +1,26 @@
+export const MODE_TUNING = {
+  ski: {
+    steerRate: 1.9,
+    thrust: 1.65,
+    frictionKinetic: 0.045,
+    frictionStatic: 0.065,
+    jumpVelocity: 5.8,
+    grab1: 'Mute',
+    grab2: 'Indy',
+    grab3: 'Method',
+    grab4: 'Stalefish',
+  },
+  snowboard: {
+    steerRate: 1.5,
+    thrust: 1.3,
+    frictionKinetic: 0.03,
+    frictionStatic: 0.05,
+    jumpVelocity: 6.5,
+    grab1: 'Indy',
+    grab2: 'Method',
+    grab3: 'Melon',
+    grab4: 'Stalefish',
+    slide1: 'Boardslide',
+    slide2: 'Lipslide',
+  },
+};

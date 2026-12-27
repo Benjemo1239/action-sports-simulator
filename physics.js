@@ -6,10 +6,19 @@ export const TERRAIN = {
   startZ: 6,
 };
 
-export const terrainHeight = (x, z) =>
-  -z * TERRAIN.slope +
-  Math.sin(x * 0.045) * Math.cos(z * 0.035) * 3 +
-  Math.sin(x * 0.02 + z * 0.02) * 5;
+const TERRAIN_PROFILES = {
+  alpine: { slope: 0.18, xFreq: 0.045, zFreq: 0.035, waveA: 3, mixedFreq: 0.02, mixedZ: 0.02, waveB: 5 },
+  glacier: { slope: 0.205, xFreq: 0.031, zFreq: 0.027, waveA: 2.2, mixedFreq: 0.013, mixedZ: 0.024, waveB: 3.8 },
+  forest: { slope: 0.155, xFreq: 0.055, zFreq: 0.042, waveA: 3.2, mixedFreq: 0.03, mixedZ: 0.017, waveB: 4.5 },
+  sunset: { slope: 0.175, xFreq: 0.035, zFreq: 0.04, waveA: 2.4, mixedFreq: 0.019, mixedZ: 0.027, waveB: 6.2 },
+};
+
+export const terrainHeight = (x, z, mapId = 'alpine') => {
+  const profile = TERRAIN_PROFILES[mapId] ?? TERRAIN_PROFILES.alpine;
+  return -z * profile.slope +
+    Math.sin(x * profile.xFreq) * Math.cos(z * profile.zFreq) * profile.waveA +
+    Math.sin(x * profile.mixedFreq + z * profile.mixedZ) * profile.waveB;
+};
 
 const GRAVITY = 12;
 const AIR_DENSITY = 1.2;
@@ -71,7 +80,8 @@ export const rampSlopeAt = (ramp, z, x = surfaceCenterAt(ramp, z)) => {
   return slope * rampLateral(ramp, x, z);
 };
 
-export const createRun = () => ({
+export const createRun = (mapId = 'alpine') => ({
+  mapId,
   x: 0,
   z: TERRAIN.startZ,
   heading: 0,
@@ -238,9 +248,9 @@ export const stepRun = (state, input, dt, obstacles = [], gates = [], ramps = []
 
     const ds = 0.5;
     const dhDx =
-      (terrainHeight(state.x + ds, state.z) - terrainHeight(state.x - ds, state.z)) / (2 * ds);
+      (terrainHeight(state.x + ds, state.z, state.mapId) - terrainHeight(state.x - ds, state.z, state.mapId)) / (2 * ds);
     const dhDz =
-      (terrainHeight(state.x, state.z + ds) - terrainHeight(state.x, state.z - ds)) / (2 * ds);
+      (terrainHeight(state.x, state.z + ds, state.mapId) - terrainHeight(state.x, state.z - ds, state.mapId)) / (2 * ds);
     const grade = dhDx * Math.sin(state.heading) + dhDz * Math.cos(state.heading);
     const cosSlope = 1 / Math.sqrt(1 + grade * grade);
     const sinSlope = grade * cosSlope;

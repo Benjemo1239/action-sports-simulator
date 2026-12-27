@@ -15,30 +15,12 @@ import { createAudio } from './audio.js';
 import { createMinimap, getNavigationInfo } from './minimap.js';
 import { createSnowMaterial, surfaceTypeAt } from './snow.js';
 import { createTrackSystem, createSnowSpray } from './effects.js';
+import { getChallenge, getChallengeProgress, isChallengeComplete, formatChallengeProgress } from './challenges.js';
+import { MODE_TUNING } from './sport-tuning.js';
+import { getMap, MAP_OPTIONS } from './maps.js';
+import { getRotationGuidance } from './rotation-guidance.js';
 import { createCharacterRig } from './characters.js';
 import { attachRiderHeadEquipment, createModelInstance, createRiderAnimation, fitModelToHeight, loadModelAssets, poseRiderModel, prepareGoggleModel, prepareRiderModel } from './models.js';
-
-const MODE_TUNING = {
-  ski: {
-    grab1: 'Mute',
-    grab2: 'Indy',
-    grab3: 'Method',
-    grab4: 'Stalefish',
-  },
-  snowboard: {
-    steerRate: 1.5,
-    thrust: 1.3,
-    frictionKinetic: 0.03,
-    frictionStatic: 0.05,
-    jumpVelocity: 6.5,
-    grab1: 'Indy',
-    grab2: 'Method',
-    grab3: 'Melon',
-    grab4: 'Stalefish',
-    slide1: 'Boardslide',
-    slide2: 'Lipslide',
-  },
-};
 
 const formatTime = (seconds) => {
   const minutes = Math.floor(seconds / 60);
@@ -57,7 +39,7 @@ const trickBonusPoints = (trick) => {
   return points;
 };
 
-const createRampGeometry = (ramp) => {
+const createRampGeometry = (ramp, mapId = 'alpine') => {
   const positions = [];
   const indices = [];
   const lengthSegments = Math.max(16, Math.ceil(ramp.length * 2));
@@ -67,7 +49,7 @@ const createRampGeometry = (ramp) => {
 
   const addVertex = (x, z, lift) => {
     const index = positions.length / 3;
-    positions.push(x, terrainHeight(x, z) + lift, z);
+    positions.push(x, terrainHeight(x, z, mapId) + lift, z);
     return index;
   };
   const addQuad = (a, b, c, d) => indices.push(a, b, c, b, d, c);
@@ -148,6 +130,22 @@ const tiltHintEl = document.querySelector('[data-tilt-hint]');
 const trickControlsEl = document.querySelector('[data-trick-controls]');
 const trickButtons = [...document.querySelectorAll('[data-input^="grab"]')];
 const bonusEl = document.querySelector('[data-bonus]');
+const challengeCardEl = document.querySelector('[data-challenge-card]');
+const challengeTitleEl = document.querySelector('[data-challenge-title]');
+const challengeDescriptionEl = document.querySelector('[data-challenge-description]');
+const challengeProgressEl = document.querySelector('[data-challenge-progress]');
+const challengeRecordEl = document.querySelector('[data-challenge-record]');
+const challengeResultEl = document.querySelector('[data-challenge-result]');
+const tutorialEl = document.querySelector('[data-tutorial]');
+const tutorialTitleEl = document.querySelector('[data-tutorial-title]');
+const tutorialCopyEl = document.querySelector('[data-tutorial-copy]');
+const tutorialStepEl = document.querySelector('[data-tutorial-step]');
+const tutorialNextEl = document.querySelector('[data-tutorial-next]');
+const rotationHudEl = document.querySelector('[data-rotation-hud]');
+const rotationFlipEl = document.querySelector('[data-rotation-flip]');
+const rotationSpinEl = document.querySelector('[data-rotation-spin]');
+const rotationAdviceEl = document.querySelector('[data-rotation-advice]');
+const mapLabelEl = document.querySelector('[data-map-label]');
 
 const query = new URLSearchParams(window.location.search);
 let savedCharacter = null;
@@ -162,6 +160,13 @@ let currentMode = requestedMode === 'ski' || requestedMode === 'snowboard'
     : document.body.dataset.mode === 'snowboard' ? 'snowboard' : 'ski';
 const requestedPiste = query.get('piste');
 let currentPiste = PISTE_OPTIONS.some((option) => option.id === requestedPiste) ? requestedPiste : 'park';
+let savedMap = null;
+try { savedMap = window.localStorage.getItem('ass-preferred-map'); } catch {}
+const requestedMap = query.get('map');
+let currentMap = MAP_OPTIONS.some((option) => option.id === requestedMap)
+  ? requestedMap
+  : MAP_OPTIONS.some((option) => option.id === savedMap) ? savedMap : 'alpine';
+if (mapLabelEl) mapLabelEl.textContent = getMap(currentMap).label;
 
 const audio = createAudio();
 document.addEventListener('keydown', () => audio.start(), { once: true });
@@ -311,6 +316,7 @@ const showError = (message) => {
 };
 
 const start = (renderer, assets = {}) => {
+  const environment = getMap(currentMap);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -318,15 +324,15 @@ const start = (renderer, assets = {}) => {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#1a2a3e');
-  scene.fog = new THREE.FogExp2('#2a3a52', 0.0035);
+  scene.background = new THREE.Color(environment.skyTop);
+  scene.fog = new THREE.FogExp2(environment.fog, 0.0035);
 
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   const environmentScene = new THREE.Scene();
-  environmentScene.background = new THREE.Color('#9ec4f0');
+  environmentScene.background = new THREE.Color(environment.skyTop);
   const environmentSun = new THREE.Mesh(
     new THREE.SphereGeometry(20, 16, 8),
-    new THREE.MeshBasicMaterial({ color: '#ffd9a0' }),
+    new THREE.MeshBasicMaterial({ color: environment.sun }),
   );
   environmentSun.position.set(-30, 20, -30);
   environmentScene.add(environmentSun);
@@ -338,8 +344,8 @@ const start = (renderer, assets = {}) => {
   const skyGeometry = new THREE.SphereGeometry(420, 16, 12);
   const skyColors = [];
   const skyPositions = skyGeometry.attributes.position;
-  const skyTop = new THREE.Color('#3a5a8a');
-  const skyBottom = new THREE.Color('#c47a4a'); // warm horizon from low sun
+  const skyTop = new THREE.Color(environment.skyTop);
+  const skyBottom = new THREE.Color(environment.skyHorizon);
   for (let i = 0; i < skyPositions.count; i += 1) {
     const t = Math.max(0, skyPositions.getY(i) / 420);
     const color = skyBottom.clone().lerp(skyTop, Math.pow(t, 0.6));
@@ -352,15 +358,51 @@ const start = (renderer, assets = {}) => {
   );
   scene.add(sky);
 
+  // Distant opaque low-poly mountain silhouettes: visual backdrop only, no colliders.
+  const nearPeakGeometry = new THREE.ConeGeometry(34, 76, 5, 1);
+  const farPeakGeometry = new THREE.ConeGeometry(48, 96, 5, 1);
+  const nearPeakMaterial = new THREE.MeshBasicMaterial({ color: environment.mountain });
+  const farPeakMaterial = new THREE.MeshBasicMaterial({ color: environment.farMountain });
+  const nearPeaks = new THREE.InstancedMesh(nearPeakGeometry, nearPeakMaterial, 40);
+  const farPeaks = new THREE.InstancedMesh(farPeakGeometry, farPeakMaterial, 20);
+  const peakTransform = new THREE.Object3D();
+  let nearPeakIndex = 0;
+  let farPeakIndex = 0;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 20; i += 1) {
+      const z = -120 + i * 96;
+      const x = side * (166 + (i % 3) * 7);
+      const scale = 0.72 + ((i * 7) % 9) / 20;
+      peakTransform.position.set(x, terrainHeight(x, z, currentMap) + 34 * scale, z);
+      peakTransform.scale.set(0.9 + (i % 4) * 0.16, scale, 0.72 + (i % 3) * 0.18);
+      peakTransform.rotation.set(0, (i % 5) * 0.28, 0);
+      peakTransform.updateMatrix();
+      nearPeaks.setMatrixAt(nearPeakIndex++, peakTransform.matrix);
+    }
+    for (let i = 0; i < 10; i += 1) {
+      const z = -180 + i * 190;
+      const x = side * (270 + (i % 2) * 15);
+      const scale = 0.85 + (i % 4) * 0.13;
+      peakTransform.position.set(x, terrainHeight(x, z, currentMap) + 42 * scale, z);
+      peakTransform.scale.set(1.1, scale, 0.9);
+      peakTransform.rotation.set(0, (i % 4) * 0.35, 0);
+      peakTransform.updateMatrix();
+      farPeaks.setMatrixAt(farPeakIndex++, peakTransform.matrix);
+    }
+  }
+  nearPeaks.instanceMatrix.needsUpdate = true;
+  farPeaks.instanceMatrix.needsUpdate = true;
+  scene.add(nearPeaks, farPeaks);
+
   const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
   const cameraRig = createCameraRig(camera);
 
   // Alpine lighting: low winter sun, cool sky bounce
-  scene.add(new THREE.HemisphereLight('#9ec4f0', '#3a4a5e', 0.7));
-  const sun = new THREE.DirectionalLight('#ffd9a0', 2.2);
+  scene.add(new THREE.HemisphereLight(environment.fill, '#3a4a5e', 0.7));
+  const sun = new THREE.DirectionalLight(environment.sun, 2.2);
   sun.position.set(-120, 40, -80); // low sun angle for long shadows
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048, window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048);
   sun.shadow.camera.left = -50;
   sun.shadow.camera.right = 50;
   sun.shadow.camera.top = 50;
@@ -373,7 +415,7 @@ const start = (renderer, assets = {}) => {
   scene.add(sun.target);
 
   // Cool fill light from the sky opposite the sun
-  const fillLight = new THREE.DirectionalLight('#6a8ab8', 0.3);
+  const fillLight = new THREE.DirectionalLight(environment.fill, 0.3);
   fillLight.position.set(80, 60, 40);
   scene.add(fillLight);
 
@@ -382,10 +424,10 @@ const start = (renderer, assets = {}) => {
   terrainGeometry.translate(0, 0, TERRAIN.length / 2);
   const terrainPositions = terrainGeometry.attributes.position;
   for (let i = 0; i < terrainPositions.count; i += 1) {
-    terrainPositions.setY(i, terrainHeight(terrainPositions.getX(i), terrainPositions.getZ(i)));
+    terrainPositions.setY(i, terrainHeight(terrainPositions.getX(i), terrainPositions.getZ(i), currentMap));
   }
   terrainGeometry.computeVertexNormals();
-  const snow = createSnowMaterial();
+  const snow = createSnowMaterial({ color: environment.snow });
   const terrain = new THREE.Mesh(terrainGeometry, snow.material);
   terrain.receiveShadow = true;
   scene.add(terrain);
@@ -394,7 +436,7 @@ const start = (renderer, assets = {}) => {
   const trackSystem = createTrackSystem(scene);
   const snowSpray = createSnowSpray(scene);
 
-  const baseWorld = createWorld('park');
+  const baseWorld = createWorld('park', currentMap);
   const obstacles = [];
 
   const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.32, 1.4, 6);
@@ -408,7 +450,7 @@ const start = (renderer, assets = {}) => {
       tree = createModelInstance(treeAssets[index % treeAssets.length], {
         rotation: [0, index * 1.7, 0],
         target: { axis: 'y', value: 4.2 * scale },
-        position: [x, terrainHeight(x, z), z],
+        position: [x, terrainHeight(x, z, currentMap), z],
         anchor: 'bottom',
       });
     } else {
@@ -421,7 +463,7 @@ const start = (renderer, assets = {}) => {
       crown.castShadow = true;
       tree.add(trunk, crown);
       tree.scale.setScalar(scale);
-      tree.position.set(x, terrainHeight(x, z), z);
+      tree.position.set(x, terrainHeight(x, z, currentMap), z);
     }
     scene.add(tree);
     obstacles.push({ x, z, radius: 0.6 * scale });
@@ -443,7 +485,7 @@ const start = (renderer, assets = {}) => {
   const markers = new THREE.InstancedMesh(markerGeometry, markerMaterial, markerPositions.length);
   const markerDummy = new THREE.Object3D();
   markerPositions.forEach((position, index) => {
-    markerDummy.position.set(position.x, terrainHeight(position.x, position.z) + 0.7, position.z);
+    markerDummy.position.set(position.x, terrainHeight(position.x, position.z, currentMap) + 0.7, position.z);
     markerDummy.updateMatrix();
     markers.setMatrixAt(index, markerDummy.matrix);
   });
@@ -471,7 +513,7 @@ const start = (renderer, assets = {}) => {
   );
   banner.position.y = 5;
   gate.add(banner);
-  gate.position.set(centerX(TERRAIN.finishZ), terrainHeight(centerX(TERRAIN.finishZ), TERRAIN.finishZ), TERRAIN.finishZ);
+  gate.position.set(centerX(TERRAIN.finishZ), terrainHeight(centerX(TERRAIN.finishZ), TERRAIN.finishZ, currentMap), TERRAIN.finishZ);
   scene.add(gate);
 
   let player;
@@ -746,7 +788,7 @@ const start = (renderer, assets = {}) => {
 
   buildPlayer(currentMode);
 
-  const rampSnow = createSnowMaterial({ color: '#f0f6fc', roughness: 0.8, side: THREE.DoubleSide });
+  const rampSnow = createSnowMaterial({ color: environment.snow, roughness: 0.8, side: THREE.DoubleSide });
   const rampMaterial = rampSnow.material;
   const railMaterial = new THREE.MeshStandardMaterial({ color: '#e84a1a', roughness: 0.4, metalness: 0.3 });
   const rockMaterial = new THREE.MeshStandardMaterial({ color: '#6b7683', roughness: 1, flatShading: true });
@@ -759,7 +801,7 @@ const start = (renderer, assets = {}) => {
   let minimap = null;
 
   const buildPiste = (piste) => {
-    world = createWorld(piste);
+    world = createWorld(piste, currentMap);
     obstacles.length = 0;
     obstacles.push(...baseObstacles);
     scene.remove(pisteGroup);
@@ -772,13 +814,13 @@ const start = (renderer, assets = {}) => {
         rock = createModelInstance(rockAssets[index % rockAssets.length], {
           rotation: [0, index * 2.3, 0],
           target: { axis: 'y', value: 1.4 * scale },
-          position: [x, terrainHeight(x, z), z],
+          position: [x, terrainHeight(x, z, currentMap), z],
           anchor: 'bottom',
         });
       } else {
         rock = new THREE.Mesh(rockGeometry, rockMaterial);
         rock.scale.set(scale, scale * 0.7, scale);
-        rock.position.set(x, terrainHeight(x, z) + scale * 0.3, z);
+        rock.position.set(x, terrainHeight(x, z, currentMap) + scale * 0.3, z);
         rock.rotation.set(Math.random(), Math.random(), Math.random());
         rock.castShadow = true;
       }
@@ -806,12 +848,12 @@ const start = (renderer, assets = {}) => {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(gate.halfWidth * 2 + 0.4, 0.25, 0.15), gateBarMaterial);
       bar.position.y = 3;
       group.add(bar);
-      group.position.set(gate.x, terrainHeight(gate.x, gate.z), gate.z);
+      group.position.set(gate.x, terrainHeight(gate.x, gate.z, currentMap), gate.z);
       pisteGroup.add(group);
     }
 
     for (const ramp of world.ramps) {
-      const mesh = new THREE.Mesh(createRampGeometry(ramp), rampMaterial);
+      const mesh = new THREE.Mesh(createRampGeometry(ramp, currentMap), rampMaterial);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       pisteGroup.add(mesh);
@@ -823,7 +865,7 @@ const start = (renderer, assets = {}) => {
         const t = i / 8;
         const z = rail.z + t * rail.length;
         const x = railCenterAt(rail, z);
-        points.push(new THREE.Vector3(x, terrainHeight(x, z) + rail.height, z));
+        points.push(new THREE.Vector3(x, terrainHeight(x, z, currentMap) + rail.height, z));
       }
       const curve = new THREE.CatmullRomCurve3(points);
       const tube = new THREE.Mesh(
@@ -838,7 +880,7 @@ const start = (renderer, assets = {}) => {
         const z = rail.z + t * rail.length;
         const x = railCenterAt(rail, z);
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, rail.height + 0.1, 6), railMaterial);
-        post.position.set(x, terrainHeight(x, z) + (rail.height + 0.1) / 2, z);
+        post.position.set(x, terrainHeight(x, z, currentMap) + (rail.height + 0.1) / 2, z);
         pisteGroup.add(post);
       }
     }
@@ -849,7 +891,41 @@ const start = (renderer, assets = {}) => {
 
   buildPiste(currentPiste);
 
-  const state = createRun();
+  const state = createRun(currentMap);
+  let activeChallenge = getChallenge(currentPiste);
+  let challengeCompleted = false;
+  let challengePreviouslyCompleted = false;
+  const refreshChallengeRecord = () => {
+    try { challengePreviouslyCompleted = window.localStorage.getItem(`ass-challenge-${currentMode}-${currentPiste}`) === 'complete'; }
+    catch { challengePreviouslyCompleted = false; }
+  };
+  const tutorialSeenKey = 'ass-tutorial-v1-seen';
+  let tutorialStepIndex = 0;
+  const tutorialSteps = () => [
+    { title: 'Bereit für die <span>Abfahrt?</span>', copy: 'W / ↑ gibt Gas, S / ↓ bremst. Mit A und D lenkst du. Auf Touch-Geräten nutzt du die eingeblendeten Buttons.' },
+    { title: 'Springen & <span>Tricks</span>', copy: 'Springe mit der Leertaste oder dem Sprung-Button. In der Luft: W / S für Flips, A / D für Spins und Q / E / Z / X für Grabs. Saubere Landungen zählen.' },
+    { title: 'Dein Ziel: <span>' + activeChallenge.title + '</span>', copy: activeChallenge.description + ' Wechsle mit C die Kamera. Über das Menü kannst du Piste und Sportart wechseln.' },
+  ];
+  const renderTutorialStep = () => {
+    const steps = tutorialSteps();
+    const step = steps[tutorialStepIndex];
+    if (!step || !tutorialEl) return;
+    tutorialTitleEl.innerHTML = step.title;
+    tutorialCopyEl.textContent = step.copy;
+    tutorialStepEl.textContent = `${tutorialStepIndex + 1}/${steps.length}`;
+    tutorialNextEl.textContent = tutorialStepIndex === steps.length - 1 ? 'Losfahren' : 'Weiter';
+  };
+  const closeTutorial = () => {
+    tutorialEl.hidden = true;
+    paused = false;
+    try { window.localStorage.setItem(tutorialSeenKey, 'true'); } catch {}
+  };
+  const advanceTutorial = () => {
+    if (tutorialStepIndex < tutorialSteps().length - 1) {
+      tutorialStepIndex += 1;
+      renderTutorialStep();
+    } else closeTutorial();
+  };
   const input = { throttle: false, brake: false, left: false, right: false, jump: false };
   let paused = false;
   let mapOpen = false;
@@ -860,6 +936,7 @@ const start = (renderer, assets = {}) => {
   let lastTrickPoints = 0;
   let bonusPoints = 0;
   let wasAirborne = false;
+  let wasStunned = false;
   let trickTimer;
   let joystickPointer = null;
   const joystickTarget = { x: 0, y: 0 };
@@ -931,8 +1008,30 @@ const start = (renderer, assets = {}) => {
   };
   resetControls = clearInput;
 
+  const updateChallengeUI = () => {
+    if (!challengeCardEl) return;
+    const progress = getChallengeProgress(activeChallenge, { gatesPassed: state.gatesPassed, bonusPoints });
+    if (challengeTitleEl.textContent !== activeChallenge.title) challengeTitleEl.textContent = activeChallenge.title;
+    if (challengeDescriptionEl.textContent !== activeChallenge.description) challengeDescriptionEl.textContent = activeChallenge.description;
+    const progressText = formatChallengeProgress(activeChallenge, progress);
+    if (challengeProgressEl.textContent !== progressText) challengeProgressEl.textContent = progressText;
+    const complete = isChallengeComplete(activeChallenge, progress);
+    challengeCardEl.classList.toggle('is-complete', complete);
+    if (challengeRecordEl) challengeRecordEl.textContent = complete || challengePreviouslyCompleted ? 'Schon einmal geschafft' : '';
+    if (complete && !challengeCompleted) {
+      challengeCompleted = true;
+      try { window.localStorage.setItem(`ass-challenge-${currentMode}-${currentPiste}`, 'complete'); } catch {}
+      challengePreviouslyCompleted = true;
+      if (challengeRecordEl) challengeRecordEl.textContent = 'Schon einmal geschafft';
+      trickEl.textContent = `Challenge geschafft: ${activeChallenge.title}!`;
+      trickEl.classList.add('is-visible');
+      window.clearTimeout(trickTimer);
+      trickTimer = window.setTimeout(() => trickEl.classList.remove('is-visible'), 2600);
+    }
+  };
+
   const setPaused = (value) => {
-    if (state.finished) return;
+    if (state.finished || !tutorialEl?.hidden) return;
     paused = value;
     pauseMenuEl.hidden = !paused;
     if (paused) clearInput();
@@ -950,7 +1049,13 @@ const start = (renderer, assets = {}) => {
   };
 
   const reset = () => {
-    Object.assign(state, createRun());
+    Object.assign(state, createRun(currentMap));
+    activeChallenge = getChallenge(currentPiste);
+    challengeCompleted = false;
+    refreshChallengeRecord();
+    if (challengeCardEl) challengeCardEl.classList.remove('is-complete');
+    if (challengeResultEl) { challengeResultEl.textContent = ''; challengeResultEl.classList.remove('is-failed'); }
+    if (challengeCardEl) challengeCardEl.hidden = false;
     finishEl.hidden = true;
     pauseMenuEl.hidden = true;
     confirmHomeEl.hidden = true;
@@ -960,7 +1065,9 @@ const start = (renderer, assets = {}) => {
     lastTrickPoints = 0;
     bonusPoints = 0;
     wasAirborne = false;
+    wasStunned = false;
     if (bonusEl) bonusEl.textContent = '0';
+    updateChallengeUI();
     trickEl.classList.remove('is-visible');
     clearInput();
     toggleMap(false);
@@ -981,10 +1088,21 @@ const start = (renderer, assets = {}) => {
     buildPiste(currentPiste);
     reset();
   };
+  const switchMap = () => {
+    const currentIndex = Math.max(0, MAP_OPTIONS.findIndex((option) => option.id === currentMap));
+    currentMap = MAP_OPTIONS[(currentIndex + 1) % MAP_OPTIONS.length].id;
+    try { window.localStorage.setItem('ass-preferred-map', currentMap); } catch {}
+    const nextQuery = new URLSearchParams(window.location.search);
+    nextQuery.set('map', currentMap);
+    nextQuery.set('mode', currentMode);
+    nextQuery.set('piste', currentPiste);
+    window.location.search = nextQuery.toString();
+  };
 
   document.addEventListener('keydown', (event) => {
     if (event.code === 'Escape') {
       event.preventDefault();
+      if (tutorialEl && !tutorialEl.hidden) return;
       if (mapOpen) {
         toggleMap(false);
         return;
@@ -1027,6 +1145,8 @@ const start = (renderer, assets = {}) => {
     if (name) setControl('keyboard', name, false);
   });
 
+  tutorialNextEl?.addEventListener('click', advanceTutorial);
+  document.querySelector('[data-tutorial-skip]')?.addEventListener('click', closeTutorial);
   document.querySelector('[data-pause]')?.addEventListener('click', () => setPaused(!paused));
   document.querySelector('[data-camera]')?.addEventListener('click', toggleCamera);
   document.querySelector('[data-resume]')?.addEventListener('click', () => setPaused(false));
@@ -1034,6 +1154,7 @@ const start = (renderer, assets = {}) => {
   document.querySelector('[data-restart]')?.addEventListener('click', reset);
   document.querySelector('[data-switch-mode]')?.addEventListener('click', switchMode);
   document.querySelector('[data-switch-piste]')?.addEventListener('click', switchPiste);
+  document.querySelector('[data-switch-map]')?.addEventListener('click', switchMap);
   minimapEl?.addEventListener('pointerdown', () => toggleMap(true));
   mapCloseEl?.addEventListener('click', () => toggleMap(false));
   document.querySelector('[data-home]')?.addEventListener('click', () => {
@@ -1163,6 +1284,15 @@ const start = (renderer, assets = {}) => {
 
   reset();
   loadingEl.hidden = true;
+  let tutorialWasSeen = false;
+  try { tutorialWasSeen = window.localStorage.getItem(tutorialSeenKey) === 'true'; } catch {}
+  if (!tutorialWasSeen && tutorialEl) {
+    paused = true;
+    tutorialStepIndex = 0;
+    renderTutorialStep();
+    tutorialEl.hidden = false;
+  }
+
 
   renderer.setAnimationLoop(() => {
     const frameDt = clock.getDelta();
@@ -1183,11 +1313,14 @@ const start = (renderer, assets = {}) => {
       else if (cameraBlend > cameraTarget) cameraBlend = Math.max(cameraBlend - blendStep, cameraTarget);
 
       stepRun(state, input, dt, obstacles, world.gates, world.ramps, world.rails, MODE_TUNING[currentMode]);
-      const landedTrick = wasAirborne && !state.airborne && !state.grinding && state.lastTrick;
+      updateChallengeUI();
+      const justLanded = wasAirborne && !state.airborne && !state.grinding;
+      const landedTrick = justLanded && state.lastTrick;
       if (landedTrick) {
         lastTrickPoints = trickBonusPoints(landedTrick);
         bonusPoints += lastTrickPoints;
         if (bonusEl) bonusEl.textContent = String(bonusPoints);
+        updateChallengeUI();
       }
       wasAirborne = state.airborne;
       if (playerMixer) playerMixer.update(dt);
@@ -1202,6 +1335,12 @@ const start = (renderer, assets = {}) => {
       }
 
       if (state.finished) {
+        const finalProgress = getChallengeProgress(activeChallenge, { gatesPassed: state.gatesPassed, bonusPoints });
+        const challengeWon = isChallengeComplete(activeChallenge, finalProgress);
+        if (challengeResultEl) challengeResultEl.textContent = challengeWon
+          ? `Challenge geschafft: ${activeChallenge.title} (${formatChallengeProgress(activeChallenge, finalProgress)}).`
+          : `Challenge noch offen: ${activeChallenge.title} – ${formatChallengeProgress(activeChallenge, finalProgress)}.`;
+        challengeResultEl?.classList.toggle('is-failed', !challengeWon);
         finishTimeEl.textContent = formatTime(state.time);
         const best = getBestTime();
         const isNewBest = best === null || state.time < best;
@@ -1214,7 +1353,7 @@ const start = (renderer, assets = {}) => {
       stunVisual += ((state.stun > 0 ? 1 : 0) - stunVisual) * 0.15;
       player.position.set(
         state.x - Math.sin(state.heading) * 1.2 * stunVisual,
-        terrainHeight(state.x, state.z) + state.yOffset,
+        terrainHeight(state.x, state.z, currentMap) + state.yOffset,
         state.z - Math.cos(state.heading) * 1.2 * stunVisual,
       );
       sun.position.set(state.x - 100, player.position.y + 35, state.z - 60);
@@ -1249,6 +1388,17 @@ const start = (renderer, assets = {}) => {
       });
 
       cameraRig.update(state, dt, cameraBlend, input);
+      if (rotationHudEl) {
+        const showRotation = cameraBlend >= 0.5 && state.airborne;
+        rotationHudEl.hidden = !showRotation;
+        if (showRotation) {
+          const guidance = getRotationGuidance(state.flip, state.spin);
+          rotationFlipEl.textContent = `Flip ${guidance.flipDegrees}° → ${guidance.flipTarget}°`;
+          rotationSpinEl.textContent = `Spin ${guidance.spinDegrees}° → ${guidance.spinTarget}°`;
+          rotationAdviceEl.textContent = guidance.ready ? 'Landung jetzt sicher' : 'Weiterdrehen bis zur Markierung';
+          rotationHudEl.classList.toggle('is-ready', guidance.ready);
+        } else rotationHudEl.classList.remove('is-ready');
+      }
 
       // --- Snow shader time + sun direction ---
       const elapsed = clock.elapsedTime;
@@ -1273,7 +1423,7 @@ const start = (renderer, assets = {}) => {
         if (sprayAmount > 0) {
           const backX = state.x - sinH * 0.4;
           const backZ = state.z - cosH * 0.4;
-          const backY = terrainHeight(backX, backZ) + 0.1;
+          const backY = terrainHeight(backX, backZ, currentMap) + 0.1;
           snowSpray.spawn(
             backX, backY, backZ,
             -sinH * speed * 0.15, 1.2, -cosH * speed * 0.15,
@@ -1285,6 +1435,19 @@ const start = (renderer, assets = {}) => {
 
       gatesEl.textContent = world.gates.length ? `${state.gatesPassed}/${world.gates.length}` : '—';
       audio.update(state.speed, steerInput, grounded, surfaceType);
+      if (state.stun > 0 && !wasStunned) {
+        trickEl.textContent = 'Sturz! Neu sammeln und weiterfahren.';
+        trickEl.classList.add('is-visible');
+        window.clearTimeout(trickTimer);
+        trickTimer = window.setTimeout(() => trickEl.classList.remove('is-visible'), 1700);
+      }
+      wasStunned = state.stun > 0;
+      if (justLanded && !state.lastTrick && !state.stun) {
+        trickEl.textContent = 'Saubere Landung';
+        trickEl.classList.add('is-visible');
+        window.clearTimeout(trickTimer);
+        trickTimer = window.setTimeout(() => trickEl.classList.remove('is-visible'), 1400);
+      }
       if (!state.lastTrick) {
         lastShownTrick = null;
       } else if (state.lastTrick !== lastShownTrick) {
@@ -1318,7 +1481,8 @@ const start = (renderer, assets = {}) => {
 
 try {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const touchDevice = window.matchMedia('(pointer: coarse)').matches;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touchDevice ? 1.5 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   container.appendChild(renderer.domElement);
   loadModelAssets()

@@ -25,7 +25,7 @@ export const createCameraRig = (camera) => {
   const update = (state, dt, blend, input = {}) => {
     const sinH = Math.sin(state.heading);
     const cosH = Math.cos(state.heading);
-    const groundY = terrainHeight(state.x, state.z);
+    const groundY = terrainHeight(state.x, state.z, state.mapId);
     forward.set(sinH, 0, cosH);
 
     const speed = Math.abs(state.speed);
@@ -41,7 +41,7 @@ export const createCameraRig = (camera) => {
       groundY + heightOffset + state.yOffset,
       state.z - forward.z * backDistance,
     );
-    const minY = terrainHeight(desiredThird.x, desiredThird.z) + 1.5;
+    const minY = terrainHeight(desiredThird.x, desiredThird.z, state.mapId) + 1.5;
     if (desiredThird.y < minY) desiredThird.y = minY;
 
     if (!initialized) {
@@ -67,9 +67,9 @@ export const createCameraRig = (camera) => {
     shakeTime += dt * (8 + speedFactor * 12);
     const ds = 0.5;
     const dhDx =
-      (terrainHeight(state.x + ds, state.z) - terrainHeight(state.x - ds, state.z)) / (2 * ds);
+      (terrainHeight(state.x + ds, state.z, state.mapId) - terrainHeight(state.x - ds, state.z, state.mapId)) / (2 * ds);
     const dhDz =
-      (terrainHeight(state.x, state.z + ds) - terrainHeight(state.x, state.z - ds)) / (2 * ds);
+      (terrainHeight(state.x, state.z + ds, state.mapId) - terrainHeight(state.x, state.z - ds, state.mapId)) / (2 * ds);
     const roughness = Math.min(Math.sqrt(dhDx * dhDx + dhDz * dhDz) * 2, 1);
     const shakeAmount = roughness * speedFactor * 0.08 * (1 - eased * 0.7);
     currentShakeX = Math.sin(shakeTime * 2.3) * shakeAmount;

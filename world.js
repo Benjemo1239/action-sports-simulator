@@ -1,4 +1,5 @@
 import { TERRAIN } from './physics.js';
+import { getMap } from './maps.js';
 
 export const PISTE_HALF_WIDTH = 15;
 export const GATE_COUNT = 8;
@@ -100,7 +101,8 @@ const FOREST_LENGTH = 95;
 const ROCK_BLOCK = 210;
 const ROCK_LENGTH = 130;
 
-export const createWorld = (piste = 'park') => {
+export const createWorld = (piste = 'park', mapId = 'alpine') => {
+  const map = getMap(mapId);
   const pisteId = piste === 'normal' ? 'normal' : PARK_LAYOUTS[piste] ? piste : 'park';
   const isPark = pisteId !== 'normal';
   const layout = isPark ? PARK_LAYOUTS[pisteId] : null;
@@ -112,7 +114,7 @@ export const createWorld = (piste = 'park') => {
     const z = 24 + Math.random() * (TERRAIN.length - 60);
     const x = centerX(z) + side * (PISTE_HALF_WIDTH + 2 + Math.random() * 54);
     if (z % FOREST_BLOCK > FOREST_LENGTH) continue;
-    if (Math.random() < 0.3) continue;
+    if (Math.random() < map.treeSkipChance) continue;
     trees.push({ x, z, scale: 0.7 + Math.random() * 0.8 });
   }
 
@@ -122,7 +124,7 @@ export const createWorld = (piste = 'park') => {
       const z = 24 + Math.random() * (TERRAIN.length - 60);
       const x = centerX(z) + side * (PISTE_HALF_WIDTH + 4 + Math.random() * 44);
       if (z % ROCK_BLOCK > ROCK_LENGTH) continue;
-      if (Math.random() < 0.4) continue;
+      if (Math.random() < map.rockSkipChance) continue;
       rocks.push({ x, z, scale: 0.4 + Math.random() * 1.1 });
     }
   }

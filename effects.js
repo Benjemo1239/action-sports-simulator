@@ -38,7 +38,7 @@ export const createTrackSystem = (scene) => {
     return traces[index];
   };
 
-  const addPoint = (trace, x, z, width, heading) => {
+  const addPoint = (trace, x, z, width, heading, mapId) => {
     if (trace.count >= MAX_TRACE_POINTS) {
       // Shift left to make room
       trace.positions.copyWithin(0, 6, trace.count * 6);
@@ -48,7 +48,7 @@ export const createTrackSystem = (scene) => {
     const cosH = Math.cos(heading);
     const perpX = cosH * width;
     const perpZ = -sinH * width;
-    const y = terrainHeight(x, z) + 0.02;
+    const y = terrainHeight(x, z, mapId) + 0.02;
     const base = trace.count * 6;
     trace.positions[base] = x - perpX;
     trace.positions[base + 1] = y;
@@ -76,15 +76,15 @@ export const createTrackSystem = (scene) => {
 
     if (mode === 'snowboard') {
       const trace = ensureTrace(0);
-      addPoint(trace, state.x, state.z, width, state.heading);
+      addPoint(trace, state.x, state.z, width, state.heading, state.mapId);
     } else {
       const sinH = Math.sin(state.heading);
       const cosH = Math.cos(state.heading);
       const offset = 0.18;
       const left = ensureTrace(0);
       const right = ensureTrace(1);
-      addPoint(left, state.x - cosH * offset, state.z + sinH * offset, width, state.heading);
-      addPoint(right, state.x + cosH * offset, state.z - sinH * offset, width, state.heading);
+      addPoint(left, state.x - cosH * offset, state.z + sinH * offset, width, state.heading, state.mapId);
+      addPoint(right, state.x + cosH * offset, state.z - sinH * offset, width, state.heading, state.mapId);
     }
     state.lastTraceX = state.x;
     state.lastTraceZ = state.z;
