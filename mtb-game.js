@@ -43,7 +43,6 @@ const input = {
   right: false
 };
 
-// Touch-Eingaben getrennt von Tastatur-Eingaben
 const touchInput = {
   accelerate: false,
   brake: false,
@@ -51,22 +50,33 @@ const touchInput = {
   right: false
 };
 
+// Fahrrad
 const bike = new THREE.Group();
 scene.add(bike);
 
-// Materialien
 const frame = new THREE.MeshStandardMaterial({
   color: 0x9bd63b,
   metalness: 0.4,
   roughness: 0.35
 });
 
-const dark = new THREE.MeshStandardMaterial({ color: 0x171d20 });
-const rubber = new THREE.MeshStandardMaterial({ color: 0x111315 });
-const rider = new THREE.MeshStandardMaterial({ color: 0x263f55 });
-const helmetMat = new THREE.MeshStandardMaterial({ color: 0xe9efdc });
+const dark = new THREE.MeshStandardMaterial({
+  color: 0x171d20
+});
 
-// Fahrrad-Rahmen
+const rubber = new THREE.MeshStandardMaterial({
+  color: 0x111315
+});
+
+const rider = new THREE.MeshStandardMaterial({
+  color: 0x263f55
+});
+
+const helmetMat = new THREE.MeshStandardMaterial({
+  color: 0xe9efdc
+});
+
+// Verbindungsstangen
 function rod(a, b, radius, material) {
   const direction = new THREE.Vector3().subVectors(b, a);
 
@@ -113,7 +123,6 @@ function wheel(z) {
   hub.rotation.z = Math.PI / 2;
   group.add(hub);
 
-  // Speichen
   for (let i = 0; i < 8; i++) {
     const angle = i * Math.PI / 4;
 
@@ -235,13 +244,14 @@ rod(
   dark
 );
 
-// Fahrrad positionieren
+// Fahrrad und Fahrer ausrichten
 function pose() {
   bike.position.set(state.x, state.y, state.z);
 
+  // Wichtig: Modell zeigt in Richtung der tatsächlichen Bewegung
   bike.rotation.set(
     0,
-    state.heading,
+    -state.heading,
     state.lean
   );
 
@@ -281,7 +291,7 @@ addEventListener("keyup", (event) => {
   keys.delete(event.code);
 });
 
-// Tastatur und Touch zusammenführen
+// Eingaben zusammenführen
 function readKeys() {
   input.accelerate =
     keys.has("KeyW") ||
@@ -331,7 +341,7 @@ document.querySelectorAll("[data-control]").forEach((button) => {
   button.addEventListener("lostpointercapture", up);
 });
 
-// Eingaben zurücksetzen, wenn die Seite den Fokus verliert
+// Eingaben zurücksetzen
 addEventListener("blur", () => {
   for (const control in touchInput) {
     touchInput[control] = false;
@@ -354,7 +364,7 @@ function animate(now) {
   updateRider(state, input, world, dt);
   pose();
 
-  // Kamera
+  // Kamera folgt dem Fahrer und dreht sich mit ihm
   const target = new THREE.Vector3(
     state.x,
     state.y + 1.1,
@@ -363,7 +373,7 @@ function animate(now) {
 
   const desired = target.clone().add(
     new THREE.Vector3(
-      Math.sin(state.heading) * 7,
+      -Math.sin(state.heading) * 7,
       5,
       Math.cos(state.heading) * 7
     )
@@ -374,10 +384,11 @@ function animate(now) {
     1 - Math.exp(-dt * 4.5)
   );
 
+  // Kamera schaut in Fahrtrichtung
   camera.lookAt(
-    target.x,
+    target.x + Math.sin(state.heading) * 3,
     target.y + 0.35,
-    target.z - 3
+    target.z - Math.cos(state.heading) * 3
   );
 
   // HUD
