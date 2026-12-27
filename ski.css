@@ -1,31 +1,1041 @@
+/* ------------------------------------------------------------------
+   Ski / Snowboard game UI
+   Fullscreen HUD, overlays and touch controls.
+   ------------------------------------------------------------------ */
 
+.ski-page {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #05080d;
+  touch-action: manipulation;
+}
 
-.mode-badge--map { color: var(--text); }
+.ski-page #main {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  background: #0b1220;
+}
+
+.scene canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  touch-action: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------- HUD */
+
+.ski-hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) calc(env(safe-area-inset-right, 0px) + 14px) 10px calc(env(safe-area-inset-left, 0px) + 14px);
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(5, 8, 13, 0.72), rgba(5, 8, 13, 0));
+}
+
+.ski-hud > *,
+.ski-hud__right > * {
+  pointer-events: auto;
+}
+
+.ski-hud .button {
+  min-height: 42px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  background: rgba(10, 15, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text);
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ski-hud .button:hover {
+  background: rgba(24, 33, 45, 0.9);
+  border-color: rgba(169, 226, 255, 0.55);
+}
+
+.ski-hud__right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.mode-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(10, 15, 22, 0.66);
+  color: #dbe6f2;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
+}
+
+.mode-badge--map {
+  color: var(--ski);
+  border-color: rgba(169, 226, 255, 0.36);
+}
+
+.ski-hud__stats {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(8, 12, 18, 0.66);
+  backdrop-filter: blur(14px);
+}
+
+.ski-hud__stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  line-height: 1.1;
+}
+
+.ski-hud__stats strong {
+  color: var(--text);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.ski-hud__stats span {
+  margin-top: 2px;
+  color: #93a1b3;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------- map + hints */
+
+.minimap {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 78px);
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  z-index: 11;
+  width: 132px;
+  height: 132px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  background: rgba(8, 12, 18, 0.62);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(10px);
+}
+
+.navigation-hint {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 218px);
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  z-index: 11;
+  max-width: 180px;
+  padding: 6px 11px;
+  border: 1px solid rgba(169, 226, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(8, 12, 18, 0.7);
+  color: #cfe3f5;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  backdrop-filter: blur(10px);
+}
+
+.ski-help {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 14px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: rgba(8, 12, 18, 0.6);
+  color: #9fadbd;
+  font-size: 11px;
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
+}
+
+.ski-help kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* ----------------------------------------------------- rotation aid */
+
 .rotation-hud {
   position: fixed;
-  top: 242px;
-  left: 16px;
+  top: calc(env(safe-area-inset-top, 0px) + 78px);
+  left: 50%;
   z-index: 12;
   display: grid;
-  gap: 5px;
-  width: min(232px, calc(100vw - 32px));
-  padding: 11px 13px;
+  gap: 3px;
+  width: min(300px, calc(100vw - 32px));
+  padding: 11px 14px;
+  transform: translateX(-50%);
   border: 1px solid rgba(114, 203, 255, 0.62);
-  border-radius: 12px;
-  background: rgba(8, 11, 16, 0.76);
+  border-radius: 14px;
+  background: rgba(8, 11, 16, 0.8);
   color: var(--text);
   font-size: 0.78rem;
-  backdrop-filter: blur(8px);
+  text-align: center;
+  backdrop-filter: blur(10px);
   pointer-events: none;
 }
-.rotation-hud[hidden] { display: none; }
-.rotation-hud__eyebrow { color: var(--ski); font-size: 0.62rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
-.rotation-hud strong { font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-.rotation-hud [data-rotation-advice] { color: var(--muted); font-size: 0.72rem; }
-.rotation-hud.is-ready { border-color: #9be2a7; box-shadow: 0 0 16px rgba(95, 214, 127, 0.2); }
-.rotation-hud.is-ready [data-rotation-advice] { color: #9be2a7; font-weight: 700; }
 
-@media (max-width: 640px) {
-  .mode-badge--map { align-self: flex-end; }
-  .rotation-hud { top: 238px; left: 12px; width: min(210px, 48vw); padding: 9px 10px; }
+.rotation-hud__eyebrow {
+  color: var(--ski);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.rotation-hud strong {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rotation-hud [data-rotation-advice] {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.rotation-hud.is-ready {
+  border-color: #9be2a7;
+  box-shadow: 0 0 18px rgba(95, 214, 127, 0.24);
+}
+
+.rotation-hud.is-ready [data-rotation-advice] {
+  color: #9be2a7;
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------- challenge */
+
+.challenge-card {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 78px);
+  left: calc(env(safe-area-inset-left, 0px) + 16px);
+  z-index: 11;
+  display: grid;
+  gap: 2px;
+  width: min(258px, 46vw);
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  background: rgba(8, 12, 18, 0.7);
+  color: var(--text);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.26);
+}
+
+.challenge-card__eyebrow {
+  color: var(--ski);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.challenge-card strong {
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.challenge-card > span:not(.challenge-card__eyebrow):not(.challenge-card__progress):not(.challenge-card__record) {
+  color: #a9b6c6;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.challenge-card__progress {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.challenge-card__record {
+  color: #8fd9a0;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.challenge-card__record:empty {
+  display: none;
+}
+
+.challenge-card.is-complete {
+  border-color: rgba(143, 217, 160, 0.65);
+  box-shadow: 0 0 22px rgba(95, 214, 127, 0.18);
+}
+
+/* ----------------------------------------------------- trick toast */
+
+.trick-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 150px);
+  z-index: 30;
+  max-width: calc(100vw - 32px);
+  padding: 10px 18px;
+  transform: translate(-50%, 12px);
+  border: 1px solid rgba(169, 226, 255, 0.5);
+  border-radius: 999px;
+  background: rgba(8, 12, 18, 0.88);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+  backdrop-filter: blur(10px);
+}
+
+.trick-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* --------------------------------------------------- touch controls */
+
+.touch-controls {
+  position: fixed;
+  left: calc(env(safe-area-inset-left, 0px) + 14px);
+  right: calc(env(safe-area-inset-right, 0px) + 14px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  z-index: 20;
+  display: none;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.touch-controls__group {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.touch-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 66px;
+  height: 66px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 50%;
+  background: rgba(10, 16, 24, 0.62);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+  transition: transform 90ms ease, background 90ms ease, border-color 90ms ease;
+}
+
+.touch-controls__group:last-child button {
+  font-size: 12px;
+}
+
+.touch-controls button.is-active,
+.touch-controls button:active {
+  transform: scale(0.94);
+  border-color: rgba(169, 226, 255, 0.9);
+  background: rgba(169, 226, 255, 0.28);
+  color: #ffffff;
+}
+
+.touch-jump {
+  position: fixed;
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 100px);
+  z-index: 20;
+  display: none;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 1px solid rgba(169, 226, 255, 0.55);
+  border-radius: 50%;
+  background: rgba(169, 226, 255, 0.16);
+  color: #eaf7ff;
+  font-size: 26px;
+  font-weight: 800;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+  transition: transform 90ms ease, background 90ms ease;
+}
+
+.touch-jump.is-active,
+.touch-jump:active {
+  transform: scale(0.94);
+  background: rgba(169, 226, 255, 0.4);
+}
+
+.trick-controls {
+  position: fixed;
+  left: calc(env(safe-area-inset-left, 0px) + 14px);
+  right: calc(env(safe-area-inset-right, 0px) + 100px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 100px);
+  z-index: 20;
+  display: none;
+  gap: 6px;
+}
+
+.trick-controls button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 42px;
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  background: rgba(10, 16, 24, 0.62);
+  color: #dce8f5;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
+  transition: transform 90ms ease, background 90ms ease, border-color 90ms ease;
+}
+
+.trick-controls button.is-active,
+.trick-controls button:active {
+  transform: scale(0.96);
+  border-color: rgba(255, 211, 78, 0.8);
+  background: rgba(255, 211, 78, 0.24);
+  color: #fff;
+}
+
+/* Joystick + tilt alternatives */
+
+.joystick {
+  position: fixed;
+  left: calc(env(safe-area-inset-left, 0px) + 22px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  z-index: 20;
+  width: 132px;
+  height: 132px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(10, 16, 24, 0.5);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  backdrop-filter: blur(10px);
+}
+
+.joystick__knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  margin: -29px 0 0 -29px;
+  border: 1px solid rgba(169, 226, 255, 0.7);
+  border-radius: 50%;
+  background: rgba(169, 226, 255, 0.28);
+  box-shadow: 0 0 18px rgba(169, 226, 255, 0.24);
+}
+
+.joystick.is-active {
+  border-color: rgba(169, 226, 255, 0.6);
+}
+
+.tilt-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 120px);
+  z-index: 20;
+  margin: 0;
+  padding: 8px 14px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(8, 12, 18, 0.72);
+  color: #cfe3f5;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
+}
+
+body[data-control-scheme="joystick"] .touch-controls,
+body[data-control-scheme="tilt"] .touch-controls__group:first-child {
+  display: none;
+}
+
+body[data-control-scheme="joystick"] .trick-controls {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 168px);
+}
+
+/* ------------------------------------------------------ big map */
+
+.map-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: grid;
+  place-items: center;
+  gap: 14px;
+  padding: 20px;
+  background: rgba(4, 7, 11, 0.86);
+  backdrop-filter: blur(10px);
+}
+
+.map-overlay canvas {
+  width: min(900px, 92vw);
+  height: auto;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
+  background: #0a1018;
+}
+
+/* ------------------------------------------------------- overlays */
+
+.ski-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 26px) 22px calc(env(safe-area-inset-bottom, 0px) + 26px);
+  background:
+    radial-gradient(circle at 50% 35%, rgba(30, 51, 74, 0.55), transparent 62%),
+    rgba(4, 7, 11, 0.9);
+  color: var(--text);
+  text-align: center;
+  backdrop-filter: blur(16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ski-overlay[data-loading] {
+  z-index: 70;
+}
+
+.ski-overlay[data-confirm-home] {
+  z-index: 80;
+}
+
+.ski-overlay[data-error] {
+  z-index: 90;
+}
+
+.ski-overlay h1 {
+  max-width: 20ch;
+  margin: 0;
+  font-size: clamp(1.9rem, 5.4vw, 3.2rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.ski-overlay h1 span {
+  color: var(--ski);
+}
+
+.ski-overlay p {
+  max-width: 46ch;
+  margin: 0;
+  color: #a9b6c6;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ski-overlay .eyebrow {
+  margin: 0;
+  color: var(--ski);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.ski-page .eyebrow > span {
+  width: auto;
+  height: auto;
+  background: none;
+}
+
+.ski-overlay__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+  margin-top: 8px;
+}
+
+.ski-overlay__actions .button {
+  min-height: 46px;
+}
+
+.ski-overlay__actions--column {
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 340px;
+}
+
+.ski-overlay__actions--column .button {
+  width: 100%;
+}
+
+.ski-overlay__time {
+  color: var(--ski);
+  font-size: 1.15em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ski-overlay__best {
+  color: #9be2a7;
+  font-weight: 800;
+}
+
+.challenge-result {
+  color: #cfe3f5;
+}
+
+.challenge-result.is-failed {
+  color: #ffb4a4;
+}
+
+.tutorial-copy {
+  max-width: 40ch;
+}
+
+/* Pause menu */
+
+.ski-overlay[data-pause-menu] {
+  justify-content: flex-start;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 30px);
+}
+
+.ski-overlay[data-pause-menu] > * {
+  width: min(420px, 100%);
+  flex: 0 0 auto;
+}
+
+.ski-overlay[data-pause-menu] h1 {
+  max-width: none;
+  font-size: clamp(1.6rem, 4.6vw, 2.4rem);
+}
+
+.settings-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  background: rgba(12, 18, 26, 0.7);
+  text-align: left;
+}
+
+.settings-panel h2 {
+  margin: 0;
+  color: #93a1b3;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.settings-select {
+  display: grid;
+  gap: 6px;
+  color: #c6d3e2;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.settings-select select,
+.settings-select input[type="range"] {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font: inherit;
+}
+
+.settings-select input[type="range"] {
+  padding: 0;
+  accent-color: var(--ski);
+}
+
+.settings-hint {
+  margin: 0;
+  color: #93a1b3;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.settings-panel .button {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* --------------------------------------------------- responsiveness */
+
+@media (hover: none), (pointer: coarse), (max-width: 900px) {
+  .touch-controls {
+    display: flex;
+  }
+
+  .touch-jump {
+    display: grid;
+  }
+
+  .trick-controls {
+    display: flex;
+  }
+
+  .ski-help {
+    display: none;
+  }
+
+  .trick-toast {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 164px);
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 760px) {
+  .ski-hud {
+    align-items: center;
+    gap: 8px;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+    padding-bottom: 6px;
+  }
+
+  .ski-hud .button {
+    min-height: 40px;
+    padding-inline: 12px;
+    font-size: 11px;
+  }
+
+  .ski-hud .button svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .ski-hud__right {
+    gap: 5px;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .mode-badge {
+    min-height: 28px;
+    padding: 0 8px;
+    font-size: 9px;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ski-hud__stats {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 60px);
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    right: calc(env(safe-area-inset-right, 0px) + 12px);
+    width: auto;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 13px;
+  }
+
+  .ski-hud__stats > div {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 1px 4px;
+  }
+
+  .ski-hud__stats strong {
+    font-size: 13px;
+  }
+
+  .ski-hud__stats span {
+    font-size: 8px;
+  }
+
+  .minimap {
+    top: calc(env(safe-area-inset-top, 0px) + 118px);
+    right: calc(env(safe-area-inset-right, 0px) + 12px);
+    width: 84px;
+    height: 84px;
+    border-radius: 14px;
+  }
+
+  .navigation-hint {
+    top: calc(env(safe-area-inset-top, 0px) + 208px);
+    right: calc(env(safe-area-inset-right, 0px) + 12px);
+    max-width: 128px;
+    font-size: 10px;
+    padding: 5px 9px;
+  }
+
+  .challenge-card {
+    top: calc(env(safe-area-inset-top, 0px) + 118px);
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    width: min(230px, calc(100vw - 128px));
+    padding: 10px 11px;
+    border-radius: 14px;
+  }
+
+  .challenge-card strong {
+    font-size: 12px;
+  }
+
+  .challenge-card > span:not(.challenge-card__eyebrow):not(.challenge-card__progress):not(.challenge-card__record) {
+    font-size: 10px;
+  }
+
+  .challenge-card__progress {
+    font-size: 10px;
+  }
+
+  .rotation-hud {
+    top: 40%;
+    bottom: auto;
+    width: min(300px, calc(100vw - 32px));
+    padding: 8px 12px;
+    transform: translate(-50%, -50%);
+  }
+
+  .rotation-hud strong {
+    font-size: 0.82rem;
+  }
+
+  .touch-controls button {
+    width: 62px;
+    height: 62px;
+    font-size: 14px;
+  }
+
+  .touch-jump {
+    width: 68px;
+    height: 68px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 94px);
+  }
+
+  .trick-controls {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 94px);
+    right: calc(env(safe-area-inset-right, 0px) + 104px);
+  }
+
+  .trick-controls button {
+    height: 38px;
+    font-size: 9px;
+  }
+
+  .ski-overlay {
+    gap: 10px;
+    padding-inline: 18px;
+  }
+
+  .ski-overlay h1 {
+    font-size: clamp(1.7rem, 8vw, 2.5rem);
+  }
+
+  .ski-overlay p {
+    font-size: 13px;
+  }
+
+  .ski-overlay__actions {
+    flex-direction: column;
+    align-items: stretch;
+    max-width: 320px;
+  }
+
+  .ski-overlay__actions .button {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .settings-panel {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  .mode-badge--map {
+    display: none;
+  }
+
+  .ski-hud .button {
+    padding-inline: 10px;
+    font-size: 10px;
+  }
+
+  .challenge-card {
+    width: min(212px, calc(100vw - 122px));
+  }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .ski-hud {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+  }
+
+  .minimap {
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+    width: 76px;
+    height: 76px;
+  }
+
+  .navigation-hint {
+    display: none;
+  }
+
+  .challenge-card {
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+    width: min(220px, 34vw);
+    padding: 8px 10px;
+  }
+
+  .challenge-card > span:not(.challenge-card__eyebrow):not(.challenge-card__progress):not(.challenge-card__record) {
+    display: none;
+  }
+
+  .touch-controls button {
+    width: 56px;
+    height: 56px;
+  }
+
+  .touch-jump {
+    width: 60px;
+    height: 60px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  }
+
+  .trick-controls {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+    right: calc(env(safe-area-inset-right, 0px) + 86px);
+  }
+
+  .trick-controls button {
+    height: 34px;
+  }
+
+  body[data-control-scheme="joystick"] .trick-controls {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 162px);
+  }
+
+  .rotation-hud {
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+    bottom: auto;
+    width: min(260px, 42vw);
+    padding: 6px 10px;
+  }
+
+  .rotation-hud [data-rotation-advice] {
+    display: none;
+  }
+
+  .trick-toast {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 130px);
+  }
+
+  .ski-overlay[data-pause-menu] {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .touch-controls button,
+  .touch-jump,
+  .trick-controls button,
+  .trick-toast {
+    transition: none;
+  }
 }

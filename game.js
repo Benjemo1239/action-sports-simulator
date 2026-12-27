@@ -19,6 +19,8 @@ import { getChallenge, getChallengeProgress, isChallengeComplete, formatChalleng
 import { MODE_TUNING } from './sport-tuning.js';
 import { getMap, MAP_OPTIONS } from './maps.js';
 import { getRotationGuidance } from './rotation-guidance.js';
+import { getSkiCarvePose } from './ski-style.js';
+import { createSnowWeather } from './snow-weather.js';
 import { createCharacterRig } from './characters.js';
 import { attachRiderHeadEquipment, createModelInstance, createRiderAnimation, fitModelToHeight, loadModelAssets, poseRiderModel, prepareGoggleModel, prepareRiderModel } from './models.js';
 
@@ -27,6 +29,9 @@ const formatTime = (seconds) => {
   const rest = seconds - minutes * 60;
   return `${minutes}:${rest.toFixed(1).padStart(4, '0')}`;
 };
+
+// Rider models have their boot soles slightly below the origin; this keeps the character planted on the snow.
+const RIDER_GROUND_OFFSET = 0.12;
 
 const trickBonusPoints = (trick) => {
   const spin = trick.match(/(\d+)° Spin/);
@@ -326,6 +331,10 @@ const start = (renderer, assets = {}) => {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(environment.skyTop);
   scene.fog = new THREE.FogExp2(environment.fog, 0.0035);
+  const snowWeather = createSnowWeather(scene, currentMap, {
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    coarsePointer: window.matchMedia('(pointer: coarse)').matches,
+  });
 
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   const environmentScene = new THREE.Scene();
@@ -543,8 +552,9 @@ const start = (renderer, assets = {}) => {
       if (assets.snowboard) {
         target.add(createModelInstance(assets.snowboard, {
           rotation: [0, Math.PI / 2, 0],
-          dimensions: [0.38, 0.25, 1.5],
-          position: [0, 0.08, 0.1],
+          dimensions: [0.38, 0.07, 1.5],
+          position: [0, 0.01, 0.1],
+          anchor: 'bottom',
         }));
       } else {
         const boardMaterial = new THREE.MeshStandardMaterial({ color: '#8e6bff', roughness: 0.5 });
@@ -567,8 +577,9 @@ const start = (renderer, assets = {}) => {
       for (const side of [-1, 1]) {
         const ski = createModelInstance(assets.ski, {
           rotation: [Math.PI / 2, 0, 0],
-          dimensions: [0.16, 0.25, 2.1],
-          position: [side * 0.18, 0.08, 0.05],
+          dimensions: [0.16, 0.08, 2.1],
+          position: [side * 0.18, 0.01, 0.05],
+          anchor: 'bottom',
         });
         if (realistic) {
           ski.traverse((child) => {
@@ -901,10 +912,26 @@ const start = (renderer, assets = {}) => {
   };
   const tutorialSeenKey = 'ass-tutorial-v1-seen';
   let tutorialStepIndex = 0;
+  const touchPlay = window.matchMedia('(pointer: coarse)').matches;
   const tutorialSteps = () => [
-    { title: 'Bereit für die <span>Abfahrt?</span>', copy: 'W / ↑ gibt Gas, S / ↓ bremst. Mit A und D lenkst du. Auf Touch-Geräten nutzt du die eingeblendeten Buttons.' },
-    { title: 'Springen & <span>Tricks</span>', copy: 'Springe mit der Leertaste oder dem Sprung-Button. In der Luft: W / S für Flips, A / D für Spins und Q / E / Z / X für Grabs. Saubere Landungen zählen.' },
-    { title: 'Dein Ziel: <span>' + activeChallenge.title + '</span>', copy: activeChallenge.description + ' Wechsle mit C die Kamera. Über das Menü kannst du Piste und Sportart wechseln.' },
+    {
+      title: 'Bereit für die <span>Abfahrt?</span>',
+      copy: touchPlay
+        ? 'Gas und Bremse findest du unten rechts, gelenkt wird unten links mit den Pfeilen. Halte die Buttons gedrückt, um zu beschleunigen oder zu bremsen.'
+        : 'W / ↑ gibt Gas, S / ↓ bremst. Mit A und D lenkst du. Auf Touch-Geräten nutzt du die eingeblendeten Buttons.',
+    },
+    {
+      title: 'Springen & <span>Tricks</span>',
+      copy: touchPlay
+        ? 'Springe über den runden Pfeil-Button rechts. In der Luft: Gas und Bremse für Flips, links und rechts für Spins sowie die Trick-Buttons für Grabs. Saubere Landungen zählen.'
+        : 'Springe mit der Leertaste oder dem Sprung-Button. In der Luft: W / S für Flips, A / D für Spins und Q / E / Z / X für Grabs. Saubere Landungen zählen.',
+    },
+    {
+      title: 'Dein Ziel: <span>' + activeChallenge.title + '</span>',
+      copy: activeChallenge.description + (touchPlay
+        ? ' Tippe oben rechts auf die Kamera, um die Perspektive zu wechseln. Über das Menü wechselst du Piste und Umgebung.'
+        : ' Wechsle mit C die Kamera. Über das Menü kannst du Piste und Sportart wechseln.'),
+    },
   ];
   const renderTutorialStep = () => {
     const steps = tutorialSteps();
@@ -1353,9 +1380,10 @@ const start = (renderer, assets = {}) => {
       stunVisual += ((state.stun > 0 ? 1 : 0) - stunVisual) * 0.15;
       player.position.set(
         state.x - Math.sin(state.heading) * 1.2 * stunVisual,
-        terrainHeight(state.x, state.z, currentMap) + state.yOffset,
+        terrainHeight(state.x, state.z, currentMap) + state.yOffset + RIDER_GROUND_OFFSET,
         state.z - Math.cos(state.heading) * 1.2 * stunVisual,
       );
+      snowWeather.update(dt, player.position);
       sun.position.set(state.x - 100, player.position.y + 35, state.z - 60);
       sun.target.position.set(state.x, player.position.y, state.z);
       if (state.airborne) {
@@ -1369,10 +1397,18 @@ const start = (renderer, assets = {}) => {
       if (equipmentOverlay) equipmentOverlay.visible = cameraBlend >= 0.5;
       const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
       const steerAuthority = Math.min(Math.abs(state.speed) / 6, 1);
-      player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -steerInput * 0.35 * steerAuthority, 0.15);
+      const skiCarvePose = currentMode === 'ski' ? getSkiCarvePose(state.speed, steerInput) : null;
+      const edgeLean = skiCarvePose?.edgeLean ?? -steerInput * 0.35 * steerAuthority;
+      player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, edgeLean, 1 - Math.exp(-9 * dt));
       const grabDirection = state.grab === 'Melon' || state.grab === 'Stalefish' ? -1 : 1;
       const grabTilt = state.airborne && state.grab ? grabDirection * 0.35 : 0;
-      if (!characterRig) {
+      if (currentMode === 'ski') {
+        rider.rotation.z = THREE.MathUtils.lerp(
+          rider.rotation.z,
+          grabTilt + skiCarvePose.bodyLean,
+          1 - Math.exp(-10 * dt),
+        );
+      } else if (!characterRig) {
         rider.rotation.z = THREE.MathUtils.lerp(rider.rotation.z, grabTilt, 0.15);
       }
       const grinding = Boolean(state.grinding) && currentMode === 'snowboard';
