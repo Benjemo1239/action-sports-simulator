@@ -1,3 +1,4 @@
+
 const header = document.querySelector('[data-header]');
 const menuToggle = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('.main-nav');
@@ -46,8 +47,10 @@ const dialogKicker = document.querySelector('#dialog-kicker');
 const dialogDescription = document.querySelector('#dialog-description');
 const dialogFeatures = document.querySelector('#dialog-features');
 const saveSportButton = document.querySelector('#save-sport');
+const playSportButton = document.querySelector('#play-sport');
 const toast = document.querySelector('#toast');
 const storageKey = 'ass-preferred-sport';
+
 let currentSport = null;
 let toastTimer;
 
@@ -84,15 +87,24 @@ const applyPreferredSport = (sport) => {
 const openSportDialog = (sport) => {
   const content = sports[sport];
   if (!content || !dialog) return;
+
   currentSport = sport;
+
   dialogTitle.textContent = content.title;
   dialogKicker.textContent = content.kicker;
   dialogDescription.textContent = content.description;
+
   dialogFeatures.replaceChildren(...content.features.map((feature) => {
     const item = document.createElement('li');
     item.textContent = feature;
     return item;
   }));
+
+  if (playSportButton) {
+    playSportButton.hidden = sport !== 'mtb';
+    playSportButton.href = 'mtb.html';
+  }
+
   if (typeof dialog.showModal === 'function') {
     if (!dialog.open) dialog.showModal();
   } else {
@@ -110,7 +122,12 @@ document.querySelectorAll('[data-close-dialog]').forEach((button) => {
 
 dialog?.addEventListener('click', (event) => {
   const bounds = dialog.getBoundingClientRect();
-  const inside = event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
+  const inside =
+    event.clientX >= bounds.left &&
+    event.clientX <= bounds.right &&
+    event.clientY >= bounds.top &&
+    event.clientY <= bounds.bottom;
+
   if (!inside) closeDialog();
 });
 
@@ -120,13 +137,16 @@ dialog?.addEventListener('close', () => {
 
 saveSportButton?.addEventListener('click', () => {
   if (!currentSport) return;
+
   const sport = sports[currentSport];
+
   try {
     window.localStorage.setItem(storageKey, currentSport);
   } catch {
     showToast('Die Auswahl konnte nicht gespeichert werden.');
     return;
   }
+
   applyPreferredSport(currentSport);
   closeDialog();
   showToast(`${sport.title} als Lieblingssportart gespeichert.`);
@@ -157,27 +177,37 @@ const getPreferredCharacter = () => {
 
 const applyPreferredCharacter = (character) => {
   const selected = characterLabels[character] ? character : 'ski';
+
   characterButtons.forEach((button) => {
     const isSelected = button.dataset.character === selected;
     button.classList.toggle('is-selected', isSelected);
     button.setAttribute('aria-pressed', String(isSelected));
   });
+
   if (characterPlay) {
-    characterPlay.href = selected === 'snowboard' ? 'snowboard.html?mode=snowboard' : 'ski.html?mode=ski';
+    characterPlay.href =
+      selected === 'snowboard'
+        ? 'snowboard.html?mode=snowboard'
+        : 'ski.html?mode=ski';
   }
-  if (characterStatus) characterStatus.textContent = `${characterLabels[selected]} ist ausgewählt.`;
+
+  if (characterStatus) {
+    characterStatus.textContent = `${characterLabels[selected]} ist ausgewählt.`;
+  }
 };
 
 characterButtons.forEach((button) => {
   button.addEventListener('click', () => {
     const character = button.dataset.character;
     if (!characterLabels[character]) return;
+
     try {
       window.localStorage.setItem(characterStorageKey, character);
     } catch {
       showToast('Die Rider-Auswahl konnte nicht gespeichert werden.');
       return;
     }
+
     applyPreferredCharacter(character);
     showToast(`${characterLabels[character]} als Rider gespeichert.`);
   });
@@ -185,6 +215,7 @@ characterButtons.forEach((button) => {
 
 applyPreferredCharacter(getPreferredCharacter());
 applyPreferredSport(getPreferredSport());
+
 document.querySelectorAll('[data-year]').forEach((element) => {
   element.textContent = String(new Date().getFullYear());
 });
