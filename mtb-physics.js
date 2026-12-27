@@ -222,10 +222,11 @@ export function updateRider(
 
   const bike = getBikeConfig(state.bikeType);
 
-  // LEFT = left, RIGHT = right
+  // Correct mapping for the current Three.js bike orientation:
+  // LEFT = negative heading, RIGHT = positive heading.
   const targetSteer =
-    (input.left ? 1 : 0) -
-    (input.right ? 1 : 0);
+    (input.right ? 1 : 0) -
+    (input.left ? 1 : 0);
 
   state.steer = damp(
     state.steer,
@@ -242,26 +243,23 @@ export function updateRider(
 
   const probeDistance = bike.wheelbase * 0.5;
 
-  const frontX =
-    state.x + forwardX * probeDistance;
+  const frontGround = sampleGround(
+    world,
+    state.x + forwardX * probeDistance,
+    state.z + forwardZ * probeDistance
+  );
 
-  const frontZ =
-    state.z + forwardZ * probeDistance;
+  const rearGround = sampleGround(
+    world,
+    state.x - forwardX * probeDistance,
+    state.z - forwardZ * probeDistance
+  );
 
-  const rearX =
-    state.x - forwardX * probeDistance;
-
-  const rearZ =
-    state.z - forwardZ * probeDistance;
-
-  const frontGround =
-    sampleGround(world, frontX, frontZ);
-
-  const rearGround =
-    sampleGround(world, rearX, rearZ);
-
-  const centerGround =
-    sampleGround(world, state.x, state.z);
+  const centerGround = sampleGround(
+    world,
+    state.x,
+    state.z
+  );
 
   state.groundHeight = centerGround;
 
@@ -366,7 +364,6 @@ export function updateRider(
     step
   );
 
-  // Jump and gravity.
   if (
     state.y > newGround + 0.08 ||
     state.verticalVelocity > 0
