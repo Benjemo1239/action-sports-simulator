@@ -1,5 +1,8 @@
 import * as THREE from "three";
-import { createRiderState, updateRider } from "./mtb-physics.js";
+import {
+  createRiderState,
+  updateRider
+} from "./mtb-physics.js";
 import { createWorld } from "./mtb-world.js";
 
 const mount = document.querySelector("#game");
@@ -39,14 +42,16 @@ const input = {
   accelerate: false,
   brake: false,
   left: false,
-  right: false
+  right: false,
+  jump: false
 };
 
 const touchInput = {
   accelerate: false,
   brake: false,
   left: false,
-  right: false
+  right: false,
+  jump: false
 };
 
 // Fahrrad
@@ -135,12 +140,7 @@ function wheel(z) {
     const direction = new THREE.Vector3().subVectors(end, start);
 
     const spoke = new THREE.Mesh(
-      new THREE.CylinderGeometry(
-        0.012,
-        0.012,
-        direction.length(),
-        6
-      ),
+      new THREE.CylinderGeometry(0.012, 0.012, direction.length(), 6),
       dark
     );
 
@@ -248,7 +248,7 @@ function pose() {
   bike.position.set(state.x, state.y, state.z);
 
   bike.rotation.set(
-    0,
+    state.pitch,
     -state.heading,
     state.lean
   );
@@ -302,7 +302,7 @@ function readKeys() {
     keys.has("Space") ||
     touchInput.brake;
 
-  // Lenkung umgedreht
+  // Die aktuell funktionierende Lenkung bleibt erhalten.
   input.left =
     keys.has("KeyD") ||
     keys.has("ArrowRight") ||
@@ -312,6 +312,10 @@ function readKeys() {
     keys.has("KeyA") ||
     keys.has("ArrowLeft") ||
     touchInput.left;
+
+  input.jump =
+    keys.has("KeyJ") ||
+    touchInput.jump;
 }
 
 // Touch-Steuerung
@@ -340,6 +344,30 @@ document.querySelectorAll("[data-control]").forEach((button) => {
   button.addEventListener("lostpointercapture", up);
 });
 
+// Sprunganzeige
+const jumpFill = document.querySelector("#jump-fill");
+const jumpPercent = document.querySelector("#jump-percent");
+const jumpButton = document.querySelector("#jump-button");
+
+function updateJumpDisplay() {
+  const charge = Math.round(state.jumpCharge * 100);
+
+  if (jumpFill) {
+    jumpFill.style.width = `${charge}%`;
+  }
+
+  if (jumpPercent) {
+    jumpPercent.textContent = `${charge} %`;
+  }
+
+  if (jumpButton) {
+    jumpButton.classList.toggle(
+      "is-charging",
+      state.jumpCharging
+    );
+  }
+}
+
 // Eingaben zurücksetzen
 addEventListener("blur", () => {
   for (const control in touchInput) {
@@ -362,8 +390,9 @@ function animate(now) {
 
   updateRider(state, input, world, dt);
   pose();
+  updateJumpDisplay();
 
-  // Kamera folgt dem Fahrer und dreht sich mit ihm
+  // Kamera folgt dem Fahrer und dreht sich mit ihm.
   const target = new THREE.Vector3(
     state.x,
     state.y + 1.1,
@@ -383,7 +412,7 @@ function animate(now) {
     1 - Math.exp(-dt * 4.5)
   );
 
-  // Kamera schaut in Fahrtrichtung
+  // Kamera schaut in Fahrtrichtung.
   camera.lookAt(
     target.x + Math.sin(state.heading) * 3,
     target.y + 0.35,
