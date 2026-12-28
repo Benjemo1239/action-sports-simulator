@@ -1,3 +1,4 @@
+
 * {
   box-sizing: border-box;
 }
@@ -151,6 +152,22 @@ canvas {
   gap: 9px;
 }
 
+/* Größere Lenkbuttons */
+.steer {
+  gap: 13px;
+}
+
+.steer button {
+  width: 82px;
+  height: 78px;
+  min-width: 82px;
+  min-height: 78px;
+  font-size: 30px;
+  border-radius: 20px;
+  background: #18271fdd;
+  border: 1px solid #b6f35b88;
+}
+
 .go button {
   min-width: 72px;
   font-size: 10px;
@@ -192,8 +209,4 @@ canvas {
     font-size: 29px;
   }
 
-  #jump-meter {
-    bottom: 88px;
-    width: 170px;
-  }
 }
