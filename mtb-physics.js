@@ -1,4 +1,3 @@
-
 export const BIKE_CONFIGS = {
   downhill: {
     label: "Downhill",
@@ -16,7 +15,9 @@ export const BIKE_CONFIGS = {
     suspensionTravelRear: 0.19,
     suspensionSpring: 30,
     suspensionDamping: 8.5,
-    airControl: 0.52
+    airControl: 0.52,
+    jumpPower: 0.90,
+    jumpChargeTime: 1.25
   },
 
   enduro: {
@@ -35,7 +36,9 @@ export const BIKE_CONFIGS = {
     suspensionTravelRear: 0.15,
     suspensionSpring: 36,
     suspensionDamping: 7.4,
-    airControl: 0.72
+    airControl: 0.72,
+    jumpPower: 1.0,
+    jumpChargeTime: 1.0
   },
 
   dirtjump: {
@@ -54,7 +57,9 @@ export const BIKE_CONFIGS = {
     suspensionTravelRear: 0.035,
     suspensionSpring: 47,
     suspensionDamping: 6.2,
-    airControl: 1.0
+    airControl: 1.0,
+    jumpPower: 1.12,
+    jumpChargeTime: 0.85
   }
 };
 
@@ -70,20 +75,18 @@ export function getBikeConfig(type = "downhill") {
 }
 
 export function setBikeType(state, type) {
-  state.bikeType = BIKE_CONFIGS[type]
-    ? type
-    : "downhill";
+  state.bikeType = BIKE_CONFIGS[type] ? type : "downhill";
 
   const bike = getBikeConfig(state.bikeType);
 
-  state.suspensionFront =
-    bike.suspensionTravelFront * 0.22;
-
-  state.suspensionRear =
-    bike.suspensionTravelRear * 0.22;
+  state.suspensionFront = bike.suspensionTravelFront * 0.22;
+  state.suspensionRear = bike.suspensionTravelRear * 0.22;
 
   state.suspensionFrontVelocity = 0;
   state.suspensionRearVelocity = 0;
+
+  state.jumpCharge = 0;
+  state.jumpCharging = false;
 
   return state;
 }
@@ -109,23 +112,41 @@ export function createRiderState() {
     suspensionRearVelocity: 0,
 
     terrainPitch: 0,
+    previousTerrainPitch: 0,
     terrainRoll: 0,
     pitch: 0,
     airRotation: 0,
     airtime: 0,
-    groundHeight: 0
+    groundHeight: 0,
+
+    jumpCharge: 0,
+    jumpCharging: false,
+    autoJumpCooldown: 0
   };
 }
 
 function sampleGround(world, x, z) {
-  if (!world ||
-      typeof world.heightAt !== "function") {
+  if (!world || typeof world.heightAt !== "function") {
     return 0;
   }
 
   const value = world.heightAt(x, z);
-
   return Number.isFinite(value) ? value : 0;
+}
+
+function launchJump(state, bike, charge) {
+  const power = clamp(charge, 0, 1);
+
+  const baseImpulse = 4.2;
+  const chargedImpulse = 5.8 * power;
+
+  state.verticalVelocity =
+    (baseImpulse + chargedImpulse) * bike.jumpPower;
+
+  state.grounded = false;
+  state.airtime = 0;
+  state.jumpCharge = 0;
+  state.jumpCharging = false;
 }
 
 function updateSuspension(
@@ -156,14 +177,11 @@ function updateSuspension(
   const damping = bike.suspensionDamping;
 
   state.suspensionFrontVelocity +=
-    (frontTarget - state.suspensionFront) *
-    spring * dt;
+    (frontTarget - state.suspensionFront) * spring * dt;
 
-  state.suspensionFrontVelocity *=
-    Math.exp(-damping * dt);
+  state.suspensionFrontVelocity *= Math.exp(-damping * dt);
 
-  state.suspensionFront +=
-    state.suspensionFrontVelocity * dt;
+  state.suspensionFront += state.suspensionFrontVelocity * dt;
 
   state.suspensionFront = clamp(
     state.suspensionFront,
@@ -172,14 +190,11 @@ function updateSuspension(
   );
 
   state.suspensionRearVelocity +=
-    (rearTarget - state.suspensionRear) *
-    spring * dt;
+    (rearTarget - state.suspensionRear) * spring * dt;
 
-  state.suspensionRearVelocity *=
-    Math.exp(-damping * dt);
+  state.suspensionRearVelocity *= Math.exp(-damping * dt);
 
-  state.suspensionRear +=
-    state.suspensionRearVelocity * dt;
+  state.suspensionRear += state.suspensionRearVelocity * dt;
 
   state.suspensionRear = clamp(
     state.suspensionRear,
@@ -199,8 +214,7 @@ function updateSuspension(
   state.pitch = damp(
     state.pitch,
     state.terrainPitch +
-    (state.suspensionRear -
-     state.suspensionFront) * 0.65,
+    (state.suspensionRear - state.suspensionFront) * 0.65,
     7,
     dt
   );
@@ -222,8 +236,12 @@ export function updateRider(
 
   const bike = getBikeConfig(state.bikeType);
 
-  // Correct mapping for the current Three.js bike orientation:
-  // LEFT = negative heading, RIGHT = positive heading.
+  state.autoJumpCooldown = Math.max(
+    0,
+    state.autoJumpCooldown - step
+  );
+
+  // Lenkung: bisherige funktionierende Zuordnung beibehalten.
   const targetSteer =
     (input.right ? 1 : 0) -
     (input.left ? 1 : 0);
@@ -234,6 +252,27 @@ export function updateRider(
     7.5,
     step
   );
+
+  // Sprung aufladen, solange der Button gehalten wird.
+  if (input.jump && state.grounded) {
+    state.jumpCharging = true;
+
+    state.jumpCharge = clamp(
+      state.jumpCharge + step / bike.jumpChargeTime,
+      0,
+      1
+    );
+  }
+
+  // Beim Loslassen abspringen.
+  if (!input.jump && state.jumpCharging) {
+    if (state.grounded && state.jumpCharge > 0.02) {
+      launchJump(state, bike, state.jumpCharge);
+    } else {
+      state.jumpCharge = 0;
+      state.jumpCharging = false;
+    }
+  }
 
   const throttle = input.accelerate ? 1 : 0;
   const brake = input.brake ? 1 : 0;
@@ -255,11 +294,7 @@ export function updateRider(
     state.z - forwardZ * probeDistance
   );
 
-  const centerGround = sampleGround(
-    world,
-    state.x,
-    state.z
-  );
+  const centerGround = sampleGround(world, state.x, state.z);
 
   state.groundHeight = centerGround;
 
@@ -271,33 +306,21 @@ export function updateRider(
 
   const gravityAlongTrail = slope * 9.81 * 0.48;
 
-  state.speed +=
-    throttle * bike.acceleration * step;
-
-  state.speed -=
-    brake * bike.braking * step;
-
-  state.speed +=
-    gravityAlongTrail * step;
+  state.speed += throttle * bike.acceleration * step;
+  state.speed -= brake * bike.braking * step;
+  state.speed += gravityAlongTrail * step;
 
   const rolling =
     bike.rollingResistance +
     Math.abs(state.speed) * 0.022;
 
   if (!throttle && !brake) {
-    state.speed -=
-      Math.sign(state.speed) * rolling * step;
+    state.speed -= Math.sign(state.speed) * rolling * step;
   } else {
-    state.speed -=
-      Math.sign(state.speed) *
-      rolling * 0.34 * step;
+    state.speed -= Math.sign(state.speed) * rolling * 0.34 * step;
   }
 
-  state.speed = clamp(
-    state.speed,
-    0,
-    bike.maxSpeed
-  );
+  state.speed = clamp(state.speed, 0, bike.maxSpeed);
 
   const speedFactor = clamp(state.speed / 9, 0, 1);
 
@@ -323,12 +346,7 @@ export function updateRider(
     clamp(state.speed / 34, 0, 0.42) *
     (1 / Math.max(0.75, bike.stability));
 
-  state.lean = damp(
-    state.lean,
-    targetLean,
-    5.5,
-    step
-  );
+  state.lean = damp(state.lean, targetLean, 5.5, step);
 
   const moveX = Math.sin(state.heading);
   const moveZ = -Math.cos(state.heading);
@@ -348,13 +366,11 @@ export function updateRider(
     state.z - moveZ * probeDistance
   );
 
-  const newGround = sampleGround(
-    world,
-    state.x,
-    state.z
-  );
+  const newGround = sampleGround(world, state.x, state.z);
 
   state.groundHeight = newGround;
+
+  const oldTerrainPitch = state.terrainPitch;
 
   updateSuspension(
     state,
@@ -364,36 +380,76 @@ export function updateRider(
     step
   );
 
+  // Automatischer Sprung beim Übergang über eine Geländekuppe.
+  const crestCrossing =
+    oldTerrainPitch < 0.20 &&
+    state.terrainPitch >= 0.20;
+
   if (
-    state.y > newGround + 0.08 ||
-    state.verticalVelocity > 0
+    state.grounded &&
+    !state.jumpCharging &&
+    state.autoJumpCooldown <= 0 &&
+    state.speed > 8 &&
+    crestCrossing
   ) {
+    state.verticalVelocity = clamp(
+      state.speed * 0.32,
+      3.5,
+      7.5
+    ) * bike.jumpPower;
+
+    state.grounded = false;
+    state.airtime = 0;
+    state.autoJumpCooldown = 0.85;
+  }
+
+  // Flugphase und Landung.
+  if (!state.grounded) {
     state.verticalVelocity -= 18 * step;
     state.y += state.verticalVelocity * step;
 
     if (state.y <= newGround) {
+      const impact = Math.abs(state.verticalVelocity);
+
       state.y = newGround;
       state.verticalVelocity = 0;
       state.grounded = true;
       state.airtime = 0;
+      state.jumpCharge = 0;
+      state.jumpCharging = false;
+
+      // Federung wird bei der Landung zusammengedrückt.
+      const compression = clamp(impact * 0.009, 0, 0.075);
+
+      state.suspensionFront = clamp(
+        state.suspensionFront + compression,
+        0,
+        bike.suspensionTravelFront
+      );
+
+      state.suspensionRear = clamp(
+        state.suspensionRear + compression,
+        0,
+        bike.suspensionTravelRear
+      );
+
+      state.suspensionFrontVelocity -= impact * 0.025;
+      state.suspensionRearVelocity -= impact * 0.025;
     } else {
       state.grounded = false;
       state.airtime += step;
+
+      state.pitch = damp(
+        state.pitch,
+        state.terrainPitch,
+        2.4 * bike.airControl + 1,
+        step
+      );
     }
   } else {
     state.y = newGround;
-    state.grounded = true;
     state.verticalVelocity = 0;
     state.airtime = 0;
-  }
-
-  if (!state.grounded) {
-    state.pitch = damp(
-      state.pitch,
-      state.terrainPitch,
-      2.4 * bike.airControl + 1,
-      step
-    );
   }
 
   return state;
