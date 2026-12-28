@@ -81,47 +81,6 @@ canvas {
   white-space: nowrap;
 }
 
-#jump-meter {
-  position: fixed;
-  bottom: 62px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 190px;
-  padding: 9px 12px;
-  background: #07110dcc;
-  border: 1px solid #ffffff30;
-  border-radius: 12px;
-  pointer-events: none;
-}
-
-.jump-label {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  margin-bottom: 6px;
-}
-
-#jump-percent {
-  color: #b6f35b;
-}
-
-.jump-track {
-  height: 8px;
-  border-radius: 99px;
-  background: #ffffff25;
-  overflow: hidden;
-}
-
-#jump-fill {
-  width: 0%;
-  height: 100%;
-  background: #b6f35b;
-  border-radius: inherit;
-  transition: width .04s linear;
-}
-
 #touch-controls {
   display: none;
   position: fixed;
@@ -208,5 +167,4 @@ canvas {
   .speed {
     font-size: 29px;
   }
-
 }
