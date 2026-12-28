@@ -1,58 +1,170 @@
-<!doctype html>
-<html lang="de">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <title>Action Sports Simulator – MTB</title>
-  <link rel="stylesheet" href="mtb.css">
 
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
-      }
-    }
-  </script>
-</head>
-<body>
-  <div id="game"></div>
+* {
+  box-sizing: border-box;
+}
 
-  <div id="hud">
-    <div class="brand">ACTION SPORTS <b>MTB</b></div>
-    <div class="speed">
-      <span id="speed">0</span>
-      <small>KM/H</small>
-    </div>
-    <div id="status">Bereit zum Drop-in</div>
-  </div>
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #101914;
+  font-family: system-ui, sans-serif;
+  color: white;
+}
 
-  <div id="help">
-    W / ↑ Fahren · S / ↓ Bremsen · A/D Lenken · J Sprung halten · R Neustart
-  </div>
+#game {
+  position: fixed;
+  inset: 0;
+}
 
-  <div id="jump-meter">
-    <div class="jump-label">
-      <span>SPRUNGKRAFT</span>
-      <span id="jump-percent">0 %</span>
-    </div>
-    <div class="jump-track">
-      <div id="jump-fill"></div>
-    </div>
-  </div>
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 
-  <div id="touch-controls">
-    <div class="steer">
-      <button data-control="right" aria-label="Links">◀</button>
-      <button data-control="left" aria-label="Rechts">▶</button>
-    </div>
+#hud {
+  position: fixed;
+  top: 16px;
+  left: 18px;
+  right: 18px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  text-shadow: 0 2px 8px #000;
+}
 
-    <div class="go">
-      <button data-control="brake">BREMSEN</button>
-      <button id="jump-button" data-control="jump">SPRINGEN</button>
-      <button data-control="accelerate">FAHREN</button>
-    </div>
-  </div>
+.brand {
+  font-weight: 900;
+  letter-spacing: .12em;
+  font-size: 13px;
+}
 
-  <script type="module" src="mtb-game.js"></script>
-</body>
-</html>
+.brand b {
+  color: #b6f35b;
+}
+
+.speed {
+  text-align: right;
+  font-weight: 800;
+  font-size: 34px;
+  line-height: 1;
+}
+
+.speed small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: .18em;
+  margin-top: 4px;
+}
+
+#status {
+  position: absolute;
+  top: 42px;
+  left: 0;
+  font-size: 12px;
+  color: #e5f4d2;
+}
+
+#help {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  background: #07110dcc;
+  padding: 9px 14px;
+  border: 1px solid #ffffff30;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#touch-controls {
+  display: none;
+  position: fixed;
+  inset: auto 16px 18px;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+#touch-controls button {
+  pointer-events: auto;
+  border: 1px solid #ffffff55;
+  color: white;
+  background: #101b16bb;
+  border-radius: 16px;
+  min-width: 58px;
+  min-height: 54px;
+  font-weight: 800;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.steer,
+.go {
+  display: flex;
+  gap: 9px;
+}
+
+/* Größere Lenkbuttons */
+.steer {
+  gap: 13px;
+}
+
+.steer button {
+  width: 82px;
+  height: 78px;
+  min-width: 82px;
+  min-height: 78px;
+  font-size: 30px;
+  border-radius: 20px;
+  background: #18271fdd;
+  border: 1px solid #b6f35b88;
+}
+
+.go button {
+  min-width: 72px;
+  font-size: 10px;
+}
+
+.go button:last-child {
+  background: #91c83dce;
+  color: #14200b;
+}
+
+#touch-controls #jump-button {
+  background: #b6f35b;
+  color: #14200b;
+  border-color: #d7ff9a;
+}
+
+#touch-controls #jump-button.is-charging {
+  background: #e2ff9c;
+  box-shadow: 0 0 18px #b6f35b99;
+  transform: scale(1.04);
+}
+
+@media (pointer: coarse), (max-width: 700px) {
+  #touch-controls {
+    display: flex;
+  }
+
+  #help {
+    display: none;
+  }
+
+  #hud {
+    top: 12px;
+    left: 14px;
+    right: 14px;
+  }
+
+  .speed {
+    font-size: 29px;
+  }
+}
