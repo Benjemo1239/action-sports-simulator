@@ -14,7 +14,6 @@
     }
   </script>
 </head>
-
 <body>
   <div id="game"></div>
 
@@ -28,17 +27,28 @@
   </div>
 
   <div id="help">
-    W / ↑ Beschleunigen · S / ↓ Bremsen · A/D / ← → Lenken · R Neustart
+    W / ↑ Fahren · S / ↓ Bremsen · A/D Lenken · J Sprung halten · R Neustart
+  </div>
+
+  <div id="jump-meter">
+    <div class="jump-label">
+      <span>SPRUNGKRAFT</span>
+      <span id="jump-percent">0 %</span>
+    </div>
+    <div class="jump-track">
+      <div id="jump-fill"></div>
+    </div>
   </div>
 
   <div id="touch-controls">
     <div class="steer">
-      <button data-control="right">◀</button>
-      <button data-control="left">▶</button>
+      <button data-control="right" aria-label="Links">◀</button>
+      <button data-control="left" aria-label="Rechts">▶</button>
     </div>
 
     <div class="go">
       <button data-control="brake">BREMSEN</button>
+      <button id="jump-button" data-control="jump">SPRINGEN</button>
       <button data-control="accelerate">FAHREN</button>
     </div>
   </div>
