@@ -1,8 +1,48 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Action Sports Simulator – MTB</title><link rel="stylesheet" href="mtb.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script></head>
-<body><div id="game"></div><div id="hud"><div class="brand">ACTION SPORTS <b>MTB</b></div><div class="speed"><span id="speed">0</span><small>KM/H</small></div><div id="status">Bereit zum Drop-in</div></div>
-<div id="help">W / ↑ Beschleunigen · S / ↓ Bremsen · A/D / ← → Lenken · R Neustart</div>
-<div id="touch-controls"><div class="steer"><button data-control="left">◀</button><button data-control="right">▶</button></div><div class="go"><button data-control="brake">BREMSEN</button><button data-control="accelerate">FAHREN</button></div></div>
-<script type="module" src="mtb-game.js"></script></body></html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>Action Sports Simulator – MTB</title>
+  <link rel="stylesheet" href="mtb.css">
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+
+<body>
+  <div id="game"></div>
+
+  <div id="hud">
+    <div class="brand">ACTION SPORTS <b>MTB</b></div>
+    <div class="speed">
+      <span id="speed">0</span>
+      <small>KM/H</small>
+    </div>
+    <div id="status">Bereit zum Drop-in</div>
+  </div>
+
+  <div id="help">
+    W / ↑ Beschleunigen · S / ↓ Bremsen · A/D / ← → Lenken · R Neustart
+  </div>
+
+  <div id="touch-controls">
+    <div class="steer">
+      <button data-control="right">◀</button>
+      <button data-control="left">▶</button>
+    </div>
+
+    <div class="go">
+      <button data-control="brake">BREMSEN</button>
+      <button data-control="accelerate">FAHREN</button>
+    </div>
+  </div>
+
+  <script type="module" src="mtb-game.js"></script>
+</body>
+</html>
