@@ -1,3 +1,4 @@
+
 import * as THREE from "three";
 import {
   createRiderState,
@@ -318,23 +319,37 @@ function readKeys() {
     touchInput.jump;
 }
 
-// Touch-Steuerung
-document.querySelectorAll("[data-control]").forEach((button) => {
+// Touch-Steuerung für iPhone und andere Geräte
+const controlButtons = document.querySelectorAll("[data-control]");
+
+controlButtons.forEach((button) => {
+  button.style.userSelect = "none";
+  button.style.webkitUserSelect = "none";
+  button.style.webkitTouchCallout = "none";
+  button.style.touchAction = "none";
+  button.style.webkitTapHighlightColor = "transparent";
+  button.setAttribute("draggable", "false");
+
   const control = button.dataset.control;
 
   if (!(control in touchInput)) return;
 
   function down(event) {
     event.preventDefault();
+    event.stopPropagation();
+
     touchInput[control] = true;
 
-    if (button.setPointerCapture) {
+    try {
       button.setPointerCapture(event.pointerId);
+    } catch (error) {
+      // Falls Pointer Capture nicht verfügbar ist.
     }
   }
 
   function up(event) {
     event.preventDefault();
+    event.stopPropagation();
     touchInput[control] = false;
   }
 
@@ -342,6 +357,23 @@ document.querySelectorAll("[data-control]").forEach((button) => {
   button.addEventListener("pointerup", up);
   button.addEventListener("pointercancel", up);
   button.addEventListener("lostpointercapture", up);
+
+  button.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+  });
+});
+
+// Verhindert hängenbleibende Touch-Eingaben
+addEventListener("pointerup", () => {
+  for (const control in touchInput) {
+    touchInput[control] = false;
+  }
+});
+
+addEventListener("pointercancel", () => {
+  for (const control in touchInput) {
+    touchInput[control] = false;
+  }
 });
 
 // Sprunganzeige
